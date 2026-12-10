@@ -21,6 +21,29 @@ const TAB_ORDER: ReadonlyArray<{ id: InspectorTab; label: string }> = [
   { id: 'health', label: 'Health' },
 ]
 
+const INSPECTOR_HEIGHT_KEY = 'dsh-hive:inspector-height'
+const INSPECTOR_DEFAULT_HEIGHT = 260
+const INSPECTOR_MIN_HEIGHT = 132
+
+function readInspectorHeight(): number {
+  try {
+    const stored = Number(window.localStorage.getItem(INSPECTOR_HEIGHT_KEY))
+    return Number.isFinite(stored) && stored >= INSPECTOR_MIN_HEIGHT
+      ? stored
+      : INSPECTOR_DEFAULT_HEIGHT
+  } catch {
+    return INSPECTOR_DEFAULT_HEIGHT
+  }
+}
+
+function maxInspectorHeight(): number {
+  return Math.max(INSPECTOR_MIN_HEIGHT, Math.min(720, window.innerHeight * 0.72))
+}
+
+function clampInspectorHeight(value: number): number {
+  return Math.min(Math.max(value, INSPECTOR_MIN_HEIGHT), maxInspectorHeight())
+}
+
 export function WorkbenchInspector({
   team,
   snapshot,
@@ -32,11 +55,53 @@ export function WorkbenchInspector({
 }): JSX.Element {
   const [tab, setTab] = useState<InspectorTab>('tasks')
   const [collapsed, setCollapsed] = useState(false)
+  const [height, setHeight] = useState(readInspectorHeight)
   const waiting = snapshot?.tasks.filter(task => task.approval === 'pending').length ?? 0
   const blocked = snapshot?.tasks.filter(task => task.status === 'blocked' && task.approval !== 'pending').length ?? 0
 
+  function startResize(event: React.PointerEvent<HTMLDivElement>): void {
+    if (collapsed) return
+    event.preventDefault()
+    const startY = event.clientY
+    const startHeight = height
+    document.body.style.userSelect = 'none'
+    document.body.style.cursor = 'row-resize'
+    const move = (pointer: PointerEvent): void => {
+      setHeight(clampInspectorHeight(startHeight - (pointer.clientY - startY)))
+    }
+    const stop = (): void => {
+      document.body.style.userSelect = ''
+      document.body.style.cursor = ''
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      setHeight(current => {
+        const next = clampInspectorHeight(current)
+        try {
+          window.localStorage.setItem(INSPECTOR_HEIGHT_KEY, String(next))
+        } catch {
+          // Height still applies for this session.
+        }
+        return next
+      })
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+
   return (
-    <section className={css.inspector} aria-label={t('Team inspector')}>
+    <section
+      className={`${css.inspector} ${collapsed ? css.inspectorCollapsed : ''}`}
+      style={collapsed ? undefined : { height: `${height}px` }}
+      aria-label={t('Team inspector')}
+    >
+      <div
+        className={css.resizeHandle}
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={t('Drag to resize the inspector')}
+        title={t('Drag to resize the inspector')}
+        onPointerDown={startResize}
+      />
       <header className={css.inspectorHeader}>
         <div className={css.tabs} role="tablist" aria-label={t('Team inspector')}>
           {TAB_ORDER.map(item => (
