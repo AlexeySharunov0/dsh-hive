@@ -140,8 +140,8 @@ client (React)  ──POST /dsh-hive/api──▶  transport (zod-validated swit
 
 - The Harness API has no way to delete a single session log; reset and dissolved
   sessions stay in Harness storage but are never reused.
-- Conversation events carry a full member snapshot. Very long sessions make the
-  payload grow; streaming deltas are planned.
+- Conversation pushes carry only changed nodes. A reset or a truncated history
+  sends a full snapshot again; very long sessions are bounded by the 240-node window.
 - One workspace per team. Reviewers can be read-only, but file-level locking is not
   enforced; the inspector only warns when two members edit the same file.
 - Model prices are not estimated; the usage panel reports tokens and cache hits.
