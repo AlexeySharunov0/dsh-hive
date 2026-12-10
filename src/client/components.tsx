@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Button, IconAgentPresetOutlineRegular, IconCloseOutlineRegular, IconPlusOutlineRegular, Tooltip,
+  Button, IconAgentPresetOutlineRegular, IconChevronLeftOutlineMedium, IconChevronRightOutlineMedium, IconCloseOutlineRegular, IconPlusOutlineRegular, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SettingsSectionOwnerProps } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { AssistantPanel } from './assistants/AssistantPanel.js'
@@ -23,6 +23,24 @@ import type {
 import { t } from './i18n/index.js'
 
 export type { WorkspaceChoice } from './types.js'
+
+const NAVIGATOR_KEY = 'dsh-hive:team-list'
+
+function readNavigatorOpen(): boolean {
+  try {
+    return window.localStorage.getItem(NAVIGATOR_KEY) !== 'closed'
+  } catch {
+    return true
+  }
+}
+
+function storeNavigatorOpen(open: boolean): void {
+  try {
+    window.localStorage.setItem(NAVIGATOR_KEY, open ? 'open' : 'closed')
+  } catch {
+    // The toggle still applies for the current session.
+  }
+}
 
 function useHiveData(includeTeams: boolean, active = true): {
   catalog: CatalogView | undefined
@@ -100,6 +118,7 @@ export function HiveSettingsSection(_props: SettingsSectionOwnerProps): JSX.Elem
 }
 
 export function HiveOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<WorkspaceChoice | null> }): JSX.Element | null {
+  const [navigatorOpen, setNavigatorOpen] = useState(readNavigatorOpen)
   const { visible, createTeamRequest, selectedTeamId } = useHiveUi()
   const { catalog, assistants, teams, error, load } = useHiveData(true)
   const selectedTeam = teams.find(team => team.id === selectedTeamId)
@@ -112,7 +131,7 @@ export function HiveOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<Wo
 
   return (
     <section className={css.fullscreenWorkbench} aria-label={t('Agent 团队工作台')}>
-      <aside className={css.teamNavigator} aria-label={t('团队列表')}>
+      {navigatorOpen && <aside className={css.teamNavigator} aria-label={t('团队列表')}>
         <div className={css.teamNavigatorHeader}>
           <button
             type="button"
@@ -155,10 +174,25 @@ export function HiveOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<Wo
         <div className={css.teamNavigatorFooter}>
           <span>{t('{count} teams', { count: teams.length })}</span>
         </div>
-      </aside>
+      </aside>}
 
       <div className={css.fullscreenWorkbenchMain}>
         <header className={css.shellHeader}>
+          <button
+            type="button"
+            className={css.iconButton}
+            onClick={() => {
+              const next = !navigatorOpen
+              setNavigatorOpen(next)
+              storeNavigatorOpen(next)
+            }}
+            aria-label={navigatorOpen ? t('Hide the team list') : t('Show the team list')}
+            title={navigatorOpen ? t('Hide the team list') : t('Show the team list')}
+          >
+            {navigatorOpen
+              ? <IconChevronLeftOutlineMedium size={16} />
+              : <IconChevronRightOutlineMedium size={16} />}
+          </button>
           <div className={css.headerCopy}>
             <div className={css.shellTitleRow}>
               <h1 className={css.title} title={headerTitle}>{headerTitle}</h1>
