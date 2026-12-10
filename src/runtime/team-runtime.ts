@@ -238,7 +238,7 @@ export class TeamRuntime {
     if (member === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
     const owned = this.owned.get(member.sessionId)
     if (owned === undefined || owned.teamId !== teamId || owned.slotId !== slotId) {
-      throw new HiveError('INTERACTION_NOT_FOUND', '该交互请求不属于指定的团队成员')
+      throw new HiveError('INTERACTION_NOT_FOUND', 'This interaction does not belong to the specified team member')
     }
     await this.interactions.respond(member.sessionId, interactionId, response)
   }
@@ -363,10 +363,10 @@ export class TeamRuntime {
           team: current,
           recipientSlotId: current.leaderSlotId,
           content: [
-            `新成员「${readyMember.displayName}」已加入团队。`,
-            `成员 ID：${readyMember.id}`,
-            `模型：${readyMember.assistantSnapshot.provider} / ${readyMember.assistantSnapshot.model}`,
-            '状态：已就绪，可以分配任务。',
+            `New member "${readyMember.displayName}" joined the team.`,
+            `Member id: ${readyMember.id}`,
+            `Model: ${readyMember.assistantSnapshot.provider} / ${readyMember.assistantSnapshot.model}`,
+            'Status: ready for tasks.',
           ].join('\n'),
         })
         await this.service.updateRuntimeTeam(
@@ -426,7 +426,7 @@ export class TeamRuntime {
       const notice = systemTeamMessage({
         team,
         recipientSlotId: team.leaderSlotId,
-        content: `团队成员「${member.displayName}」（成员 ID：${member.id}）已被移出团队，其 Session 已停止并归档。后续任务请重新分配给其他成员。`,
+        content: `Team member "${member.displayName}" (member id: ${member.id}) was removed; its session is stopped and archived. Assign its remaining work to another member.`,
       })
       await this.service.updateRuntimeTeam(
         teamId,
@@ -629,7 +629,7 @@ export class TeamRuntime {
           ? error
           : new HiveError(
             'TEAM_DELETE_FAILED',
-            `团队“${team.name}”解散失败：${message}`,
+            `Team "${team.name}" failed to dissolve: ${message}`,
             { teamId, cause: message },
             { cause: error },
           )
@@ -1047,7 +1047,7 @@ export class TeamRuntime {
         ? error
         : new HiveError(
           'SESSION_CREATE_FAILED',
-          `成员“${member.displayName}”启动失败：${causeMessage}`,
+          `Member "${member.displayName}" failed to start: ${causeMessage}`,
           { memberId: member.id, cause: causeMessage },
           { cause: error },
         )

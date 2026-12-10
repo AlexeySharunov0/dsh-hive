@@ -247,13 +247,13 @@ describe('HiveService', () => {
     })
   })
 
-  it('localizes built-in permission preset names while preserving their ids', async () => {
+  it('translates built-in permission preset names while preserving their ids', async () => {
     const { service } = createHarness()
 
     await expect(service.catalog()).resolves.toMatchObject({
       permissionPresets: [
-        { value: 'standard', name: '标准' },
-        { value: 'workspace-write', name: '工作区可写' },
+        { value: 'standard', name: 'Standard' },
+        { value: 'workspace-write', name: 'Workspace write' },
       ],
     })
   })

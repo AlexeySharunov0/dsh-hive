@@ -49,7 +49,7 @@ Be concise and proactive, and never guess parameters that materially change cost
 
 const BUILDER_LANGUAGE_NAMES: Record<string, string> = {
   en: 'English',
-  zh: '简体中文',
+  zh: 'Chinese',
   ru: 'Russian',
 }
 
@@ -250,7 +250,7 @@ export class AssistantBuilderRuntime {
     const sessionId = await this.requireExistingSessionId(rawSessionId)
     await this.ensureOnline(sessionId)
     if (this.activeSessionId !== sessionId) {
-      throw new HiveError('INTERACTION_NOT_FOUND', '该交互请求不属于当前团队 Agent 小助手会话')
+      throw new HiveError('INTERACTION_NOT_FOUND', 'This interaction does not belong to the current assistant builder conversation')
     }
     await this.interactions.respond(sessionId, interactionId, response)
   }
@@ -267,7 +267,7 @@ export class AssistantBuilderRuntime {
     if (this.isConversationArchived(sessionId)) return
     const current = sessionId === this.activeSessionId ? this.handle : undefined
     if (current?.agent.status === 'running') {
-      throw new HiveError('INVALID_REQUEST', '请先停止团队 Agent 小助手当前回复，再归档会话')
+      throw new HiveError('INVALID_REQUEST', 'Stop the assistant builder reply before archiving the conversation')
     }
     await this.ctx.workspaceRegistry.archiveSession(SessionId(sessionId))
     if (current !== undefined) {
@@ -325,7 +325,7 @@ export class AssistantBuilderRuntime {
       this.ctx.logger.warn(`dsh-hive: assistant builder activation failed: ${message}`, error)
       throw new HiveError(
         'SESSION_CREATE_FAILED',
-        `团队 Agent 小助手启动失败：${message}`,
+        `Assistant builder failed to start: ${message}`,
         { cause: message },
         { cause: error },
       )
@@ -351,7 +351,7 @@ export class AssistantBuilderRuntime {
     await this.starting?.catch(() => undefined)
     const current = this.handle
     if (current?.agent.status === 'running') {
-      throw new HiveError('INVALID_REQUEST', '请先停止当前小助手回复，再切换会话')
+      throw new HiveError('INVALID_REQUEST', 'Stop the current builder reply before switching conversations')
     }
     if (current !== undefined) {
       await this.ctx.sessions.flush(current.agent.session)
@@ -370,7 +370,7 @@ export class AssistantBuilderRuntime {
     if (current !== undefined && current.agent.status === 'running') {
       throw new HiveError(
         'INVALID_REQUEST',
-        '请先停止团队 Agent 小助手当前回复，再切换模型',
+        'Stop the assistant builder reply before switching models',
       )
     }
     if (
@@ -679,7 +679,7 @@ export class AssistantBuilderRuntime {
         schema: { type: 'object', additionalProperties: true },
         render: (_args, value) => [{
           type: 'text',
-          text: `草稿“${value.name}”已校验。请展示最终配置，并等待用户在新的消息中明确同意创建；用户可使用自然语言表达，无需固定口令。`,
+          text: `Draft "${value.name}" validated. Show the final configuration and wait for the user to confirm in a new message; any clear confirmation is enough.`,
         }],
       },
       execute: async (args, exec) => {
@@ -723,7 +723,7 @@ export class AssistantBuilderRuntime {
           },
           additionalProperties: false,
         },
-        render: (_args, value) => [{ type: 'text', text: `助手“${value.name}”已创建。` }],
+        render: (_args, value) => [{ type: 'text', text: `Assistant "${value.name}" created.` }],
       },
       execute: async (_args, exec) => {
         this.assertToolIdentity(exec.agent?.id, sessionId)
@@ -734,7 +734,7 @@ export class AssistantBuilderRuntime {
         if (pending === undefined) {
           throw new HiveError(
             'INVALID_REQUEST',
-            '没有等待确认的助手草稿，请先重新校验草稿',
+            'There is no draft waiting for confirmation; validate the draft again first',
           )
         }
         if (!hasFreshAssistantDraftUserResponse(
@@ -743,7 +743,7 @@ export class AssistantBuilderRuntime {
         )) {
           throw new HiveError(
             'INVALID_REQUEST',
-            '必须等待用户在新的消息中明确同意当前助手配置',
+            'Wait for the user to confirm the current configuration in a new message',
           )
         }
         const assistant = await this.service.createAssistant(pending.input)
@@ -822,7 +822,7 @@ function summarizeConversation(
   const lastEventAt = events.at(-1)?.time ?? createdAt
   return {
     sessionId,
-    title: firstUser?.kind === 'user' ? conversationTitle(firstUser.text) : '新对话',
+    title: firstUser?.kind === 'user' ? conversationTitle(firstUser.text) : 'New conversation',
     createdAt: new Date(createdAt).toISOString(),
     updatedAt: new Date(lastEventAt).toISOString(),
     state: lastUserSeq < 0

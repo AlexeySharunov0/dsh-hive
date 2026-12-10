@@ -161,7 +161,7 @@ describe('normalizeQuestionAnswers', () => {
     expect(() => normalizeQuestionAnswers(questions, [{
       id: 'model',
       selected: ['Unknown'],
-    }])).toThrow('包含无效选项')
+    }])).toThrow('contains an invalid option')
   })
 })
 
