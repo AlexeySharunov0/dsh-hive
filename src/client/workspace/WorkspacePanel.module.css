@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-left: 1px solid var(--dsw-alias-border-l2);
+  border-left: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
 }
 
@@ -18,7 +18,7 @@
   gap: 8px;
   padding: 9px 13px;
   background: var(--dsw-alias-bg-layer-2);
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .workspaceHeader > div:first-child {
@@ -92,7 +92,7 @@
   align-items: stretch;
   gap: 14px;
   padding: 0 13px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .workspaceTabs button {
@@ -268,7 +268,7 @@
   height: 18px;
   display: grid;
   place-items: center;
-  border-radius: 5px;
+  border-radius: 6px;
   text-align: center;
   font-size: 11px;
   font-weight: 600;
@@ -367,7 +367,7 @@
   justify-content: space-between;
   gap: 20px;
   padding: 16px 18px 15px 22px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .workspaceDiffHeading {
@@ -525,7 +525,7 @@
   width: 100%;
   margin-bottom: 6px;
   padding: 5px 8px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
@@ -582,7 +582,7 @@
 }
 
 .previewButton {
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
@@ -595,7 +595,7 @@
 .previewBody {
   max-height: 64vh;
   overflow: auto;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   background: var(--dsw-alias-bg-layer-1);
 }
@@ -617,4 +617,78 @@
   padding: 16px;
   color: var(--dsw-alias-label-tertiary);
   font-size: 12px;
+}
+
+/* Native pass: the panel reads as a Harness sidebar. */
+
+.workspacePanel {
+  width: 292px;
+  border-left: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.workspaceHeader {
+  height: 40px;
+  padding: 0 10px;
+}
+
+.workspaceTabs {
+  height: 32px;
+  gap: 2px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.workspaceTab,
+.workspaceTabActive {
+  font-size: 12px;
+}
+
+.workspaceTabActive {
+  border-bottom-width: 1.5px;
+}
+
+.fileRow,
+.searchResultRow {
+  height: 26px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.workspaceChangeRow {
+  height: 28px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.fileSearch {
+  height: 28px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 7px;
+  background: transparent;
+  font-size: 12px;
+}
+
+.previewBody,
+.previewShell,
+.workspaceDiffBody {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+}
+
+.previewButton,
+.workspaceRefreshButton,
+.workspaceDiffClose {
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.workspaceDiffLayout {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.workspaceDiffLayout button {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 11px;
 }

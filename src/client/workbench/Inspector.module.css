@@ -6,7 +6,7 @@
   flex-direction: column;
   min-height: 0;
   max-height: 40vh;
-  border-top: 1px solid var(--dsw-alias-border-l2);
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
 }
 
@@ -16,7 +16,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 0 10px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .tabs {
@@ -168,7 +168,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 7px 9px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   background: var(--dsw-alias-bg-layer-1);
 }
@@ -206,7 +206,7 @@
 .approveButton,
 .rejectButton {
   border-radius: 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
@@ -225,7 +225,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 9px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   background: var(--dsw-alias-bg-layer-1);
 }
@@ -233,7 +233,7 @@
 .input,
 .textarea,
 .select {
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-primary);
@@ -281,7 +281,7 @@
   display: flex;
   gap: 10px;
   padding: 4px 0;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
   font-size: 12px;
 }
 
@@ -393,7 +393,7 @@
 .memoryEditor {
   width: 100%;
   min-height: 120px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
@@ -444,4 +444,55 @@
 
 .checkError {
   background: var(--dsw-alias-state-error-primary);
+}
+
+/* Native pass: hairline separators and compact controls. */
+
+.inspector {
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.taskRow,
+.taskForm {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+}
+
+.input,
+.select,
+.textarea {
+  min-height: 28px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 7px;
+  background: transparent;
+  font-size: 12px;
+}
+
+.approveButton,
+.rejectButton {
+  height: 24px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.tab {
+  font-size: 12px;
+}
+
+.tabActive {
+  border-bottom-width: 1.5px;
+}
+
+.groupTitle {
+  letter-spacing: 0.04em;
+}
+
+.conflictRow {
+  border-radius: 8px;
+}
+
+.memoryEditor {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
 }

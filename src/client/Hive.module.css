@@ -1,126 +1,24 @@
-.floatingTeamLauncher:focus-visible,
 .iconButton:focus-visible,
 .linkDanger:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary);
   outline-offset: 2px;
 }
 
-.floatingTeamLauncher {
-  position: fixed;
-  left: 16px;
-  top: 62%;
-  z-index: 30;
-  width: 42px;
-  height: 42px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 11px;
-  overflow: hidden;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 21px;
-  background: var(--dsw-alias-bg-layer-1);
-  box-shadow: var(--dsw-alias-shadow-l1);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: grab;
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  transition:
-    width 180ms var(--ds-ease-in-out),
-    background-color 150ms var(--ds-ease-in-out),
-    box-shadow 150ms var(--ds-ease-in-out);
-}
 
-.floatingTeamLauncher:hover:not(.floatingTeamLauncherSettled),
-.floatingTeamLauncher:focus-visible:not(.floatingTeamLauncherSettled),
-.floatingTeamLauncherDragging {
-  width: 90px;
-  background: var(--dsw-alias-interactive-bg-hover);
-}
 
-.floatingTeamLauncher.floatingTeamLauncherDragging {
-  cursor: grabbing;
-}
 
-.floatingTeamLauncher.floatingTeamLauncherSettled {
-  width: 42px;
-}
 
-.floatingTeamLauncherIcon {
-  position: relative;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
 
-.floatingTeamLauncherState {
-  position: absolute;
-  top: -2px;
-  right: -3px;
-  width: 7px;
-  height: 7px;
-  border: 2px solid var(--dsw-alias-bg-layer-1);
-  border-radius: 50%;
-  background: var(--dsw-alias-state-success-primary);
-  box-sizing: content-box;
-}
 
-.floatingTeamLauncher:hover .floatingTeamLauncherState,
-.floatingTeamLauncher:focus-visible .floatingTeamLauncherState,
-.floatingTeamLauncherDragging .floatingTeamLauncherState {
-  border-color: var(--dsw-alias-interactive-bg-hover);
-}
 
-.floatingTeamLauncher.floatingTeamLauncherSettled .floatingTeamLauncherState {
-  border-color: var(--dsw-alias-bg-layer-1);
-}
 
-.floatingTeamLauncherLabel {
-  flex: none;
-  opacity: 0;
-  transform: translateX(-3px);
-  transition:
-    opacity 120ms var(--ds-ease-in-out),
-    transform 180ms var(--ds-ease-in-out);
-}
 
-.floatingTeamLauncher:hover:not(.floatingTeamLauncherSettled) .floatingTeamLauncherLabel,
-.floatingTeamLauncher:focus-visible:not(.floatingTeamLauncherSettled) .floatingTeamLauncherLabel,
-.floatingTeamLauncherDragging .floatingTeamLauncherLabel {
-  opacity: 1;
-  transform: translateX(0);
-}
 
-.floatingTeamLauncher.floatingTeamLauncherSettled .floatingTeamLauncherLabel {
-  opacity: 0;
-  transform: translateX(-3px);
-}
 
-.floatingTeamLauncher.floatingTeamLauncherDragging {
-  width: 90px;
-}
 
-.floatingTeamLauncher.floatingTeamLauncherDragging .floatingTeamLauncherState {
-  border-color: var(--dsw-alias-interactive-bg-hover);
-}
 
-.floatingTeamLauncher.floatingTeamLauncherDragging .floatingTeamLauncherLabel {
-  opacity: 1;
-  transform: translateX(0);
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .floatingTeamLauncher,
-  .floatingTeamLauncherLabel {
-    transition: none;
-  }
 }
 
 .settingsSection {
@@ -136,7 +34,7 @@
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .settingsTitle {
@@ -185,7 +83,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--dsw-alias-border-l2);
+  border-right: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-2));
 }
 
@@ -197,7 +95,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 15px 14px 13px 16px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .teamNavigatorTitle,
@@ -264,7 +162,7 @@
   display: flex;
   flex-direction: column;
   padding: 12px;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   border-radius: 12px;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
@@ -308,7 +206,7 @@
   display: flex;
   align-items: center;
   padding: 10px 20px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-tertiary);
   font-size: 11px;
 }
@@ -322,7 +220,7 @@
   min-height: 70px;
   box-sizing: border-box;
   padding: 14px 20px 13px 22px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .headerCopy {
@@ -457,7 +355,7 @@
   gap: 6px;
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-primary);
@@ -494,8 +392,8 @@
   min-width: 0;
   margin-bottom: 16px;
   padding: 16px;
-  border: 1px solid var(--dsw-alias-state-business-tertiary, var(--dsw-alias-border-l2));
-  border-radius: 14px;
+  border: 0.5px solid var(--dsw-alias-state-business-tertiary, var(--dsw-alias-border-l2));
+  border-radius: 12px;
   background: var(--dsw-alias-bg-layer-2);
   box-shadow: var(--dsw-alias-shadow-l1);
 }
@@ -612,14 +510,14 @@
 .dangerButton {
   min-height: 32px;
   padding: 0 12px;
-  border-radius: 16px;
+  border-radius: 12px;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 
 .primaryButton {
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   background: var(--dsw-alias-button-primary-fill);
   color: var(--dsw-alias-label-primary-foreground);
 }
@@ -629,7 +527,7 @@
 }
 
 .secondaryButton {
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   background: transparent;
   color: var(--dsw-alias-label-primary);
 }
@@ -639,7 +537,7 @@
 }
 
 .dangerButton {
-  border: 1px solid var(--dsw-alias-state-error-secondary);
+  border: 0.5px solid var(--dsw-alias-state-error-secondary);
   background: transparent;
   color: var(--dsw-alias-state-error-primary);
 }
@@ -990,7 +888,7 @@
   display: flex;
   flex-direction: row;
   overflow: hidden;
-  border-top: 1px solid var(--dsw-alias-border-l2);
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
 }
 
@@ -1001,7 +899,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border-right: 1px solid var(--dsw-alias-border-l2);
+  border-right: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-2);
 }
 
@@ -1011,7 +909,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
@@ -1145,7 +1043,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 7px 16px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-secondary);
   font-size: 11px;
 }
@@ -1175,7 +1073,7 @@
   max-width: 320px;
   height: 34px;
   padding: 0 10px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   outline: 0;
   background: var(--dsw-alias-bg-layer-2);
@@ -1233,8 +1131,8 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(320px, 0.95fr) minmax(380px, 1.05fr);
-  border-top: 1px solid var(--dsw-alias-border-l2);
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .assistantPicker,
@@ -1247,7 +1145,7 @@
 }
 
 .assistantPicker {
-  border-right: 1px solid var(--dsw-alias-border-l2);
+  border-right: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .builderSectionHeading {
@@ -1277,7 +1175,7 @@
   margin: 10px 0 14px;
   padding: 8px 12px;
   box-sizing: border-box;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
   outline: none;
   background: var(--dsw-alias-bg-layer-1);
@@ -1437,7 +1335,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   border-radius: 10px;
   background: var(--dsw-alias-bg-layer-2);
 }
@@ -1581,7 +1479,7 @@
   align-items: center;
   gap: 10px;
   padding: 10px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
   background: var(--dsw-alias-bg-layer-2);
 }
@@ -1716,7 +1614,7 @@
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   outline: none;
   background: var(--dsw-alias-bg-layer-1);
@@ -1757,7 +1655,7 @@ textarea.input {
   max-height: 248px;
   overflow: auto;
   padding: 10px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   background: var(--dsw-alias-bg-layer-1);
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
@@ -1887,7 +1785,7 @@ textarea.input {
 }
 
 .taskList {
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .taskTitle {
@@ -1933,8 +1831,8 @@ textarea.input {
   align-items: center;
   gap: 5px;
   padding: 0 10px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 9px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-primary);
   font: inherit;
@@ -1965,7 +1863,7 @@ textarea.input {
   align-items: center;
   gap: 10px;
   padding: 10px 11px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
   background: var(--dsw-alias-bg-layer-2);
 }
@@ -2055,7 +1953,7 @@ textarea.input {
 .memberRemoveButton {
   padding: 1px 4px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: var(--dsw-alias-label-tertiary);
   font: inherit;
@@ -2075,7 +1973,7 @@ textarea.input {
   justify-content: space-between;
   gap: 12px;
   padding: 2px 2px 10px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .addMemberDialogHeader strong {
@@ -2125,7 +2023,7 @@ textarea.input {
   align-items: center;
   gap: 9px;
   padding: 7px 9px;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   border-radius: 10px;
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-secondary);
@@ -2149,7 +2047,7 @@ textarea.input {
   height: 34px;
   display: grid;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--dsw-alias-bg-module-platform);
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
@@ -2220,7 +2118,7 @@ textarea.input {
   justify-content: space-between;
   gap: 16px;
   padding: 13px 14px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
   background: var(--dsw-alias-bg-layer-2);
 }
@@ -2295,7 +2193,7 @@ textarea.input {
   gap: 9px;
   padding: 10px 14px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l1);
 }
@@ -2307,7 +2205,7 @@ textarea.input {
   align-items: center;
   gap: 8px;
   padding: 5px 12px 5px 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-secondary);
@@ -2399,7 +2297,7 @@ textarea.input {
 .emptyAvatar {
   display: inline-grid;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--dsw-alias-bg-module-platform);
   color: var(--dsw-alias-label-secondary);
   font-weight: 600;
@@ -2447,7 +2345,7 @@ textarea.input {
 }
 
 .manageButton {
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 10px;
   background: var(--dsw-alias-bg-layer-2);
 }
@@ -2608,25 +2506,25 @@ textarea.input {
   .teamCreateDialog {
     width: calc(100vw - 20px);
     height: calc(100vh - 20px);
-    border-radius: 16px;
+    border-radius: 12px;
   }
 
   .assistantDialog {
     width: calc(100vw - 20px);
     max-height: calc(100vh - 20px);
-    border-radius: 16px;
+    border-radius: 12px;
   }
 
   .assistantBuilderDialog {
     width: calc(100vw - 20px);
     height: calc(100vh - 20px);
-    border-radius: 16px;
+    border-radius: 12px;
   }
 
   .assistantManagementDialog {
     width: calc(100vw - 20px);
     height: calc(100vh - 20px);
-    border-radius: 16px;
+    border-radius: 12px;
   }
 
   .assistantManagementBody {
@@ -2699,7 +2597,7 @@ textarea.input {
 
   .assistantPicker {
     border-right: 0;
-    border-bottom: 1px solid var(--dsw-alias-border-l2);
+    border-bottom: 0.5px solid var(--dsw-alias-border-l2);
   }
 
   .assistantPickList,
@@ -2742,7 +2640,7 @@ textarea.input {
 .localeSelect {
   height: 28px;
   padding: 0 var(--dsw-space-2, 8px);
-  border: 1px solid var(--dsw-color-border-subtle, rgba(0, 0, 0, 0.12));
+  border: 0.5px solid var(--dsw-color-border-subtle, rgba(0, 0, 0, 0.12));
   border-radius: var(--dsw-radius-sm, 6px);
   background: var(--dsw-color-surface-raised, transparent);
   color: var(--dsw-color-text-primary, inherit);
@@ -2760,7 +2658,7 @@ textarea.input {
   display: flex;
   gap: 4px;
   padding: 0 16px 10px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .createModeTab {
@@ -2801,7 +2699,7 @@ textarea.input {
   flex-direction: column;
   gap: 6px;
   padding: 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 10px;
   background: var(--dsw-alias-bg-layer-1);
   text-align: left;
@@ -2878,21 +2776,6 @@ textarea.input {
   font-size: 12px;
 }
 
-.floatingTeamLauncherWaiting {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--dsw-alias-state-warn-primary, #d97706);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 16px;
-  text-align: center;
-}
 
 .statusWaiting {
   background: var(--dsw-alias-state-warn-primary, #d97706);
@@ -2904,7 +2787,7 @@ textarea.input {
   gap: 8px;
   padding: 10px 12px;
   margin-bottom: 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 10px;
   background: var(--dsw-alias-bg-layer-1);
   cursor: pointer;
@@ -2948,7 +2831,7 @@ textarea.input {
 .healthBlock {
   margin-bottom: 14px;
   padding: 12px 14px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 10px;
   background: var(--dsw-alias-bg-layer-1);
 }
@@ -3016,4 +2899,348 @@ textarea.input {
   margin: 8px 0 0;
   font-size: 11px;
   color: var(--dsw-alias-label-tertiary);
+}
+/* ---------------------------------------------------------------------------
+ * Native pass: the Hive surfaces follow the Harness scale instead of the
+ * original plugin's cards. Controls are 28px high, borders are hairline, cards
+ * use the panel radius, and every colour comes from a semantic token.
+ * ------------------------------------------------------------------------- */
+
+.sidebarAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.sidebarActionWide {
+  width: calc(100% + 4px);
+  height: 42px;
+  margin: 8px -2px 0;
+  padding: 0 10px 0 8px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.sidebarActionRail {
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+}
+
+.sidebarAction:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.sidebarActionActive {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.sidebarActionIcon {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.sidebarActionLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebarActionBadge {
+  margin-left: auto;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebarActionDot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-warn-primary, #d97706);
+}
+
+/* Text fields */
+
+.input,
+textarea.input,
+select.input {
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.input:hover {
+  border-color: var(--dsw-alias-border-l4);
+}
+
+.input:focus,
+.input:focus-visible {
+  border-color: var(--dsw-alias-state-business-primary);
+  outline: 1px solid var(--dsw-alias-state-business-primary);
+  outline-offset: -1px;
+}
+
+.input::placeholder {
+  color: var(--dsw-alias-label-caption);
+}
+
+/* Buttons: pill shape, hairline stroke, 28px tall like Harness actions. */
+
+.primaryButton,
+.secondaryButton,
+.dangerButton,
+.confirmDangerButton,
+.workspacePickButton {
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.primaryButton {
+  border: 0.5px solid transparent;
+}
+
+.secondaryButton,
+.workspacePickButton {
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  background: transparent;
+}
+
+.dangerButton {
+  border: 0.5px solid var(--dsw-alias-state-error-secondary);
+  background: transparent;
+}
+
+.confirmDangerButton {
+  border: 0.5px solid transparent;
+  background: var(--dsw-alias-state-error-primary);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+
+/* Small row actions and chips */
+
+.memberRole,
+.memberRemoveButton,
+.setLeaderButton,
+.removeDraftMember,
+.addMemberButton,
+.assistantAddButton,
+.memberTabRemoveAction {
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 0.5px solid transparent;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.memberRole:hover,
+.memberRemoveButton:hover,
+.setLeaderButton:hover,
+.removeDraftMember:hover,
+.addMemberButton:hover,
+.assistantAddButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.memberRoleAction {
+  border-color: var(--dsw-alias-border-l3);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.memberRoleLeader {
+  border-color: var(--dsw-alias-border-l3);
+  color: var(--dsw-alias-state-business-primary);
+}
+
+/* Surfaces */
+
+.card,
+.assistantBuilderCard,
+.assistantCardContent,
+.templateCard,
+.healthBlock,
+.skillPicker,
+.memberTile,
+.contextResetPanel,
+.selectedMemberRow,
+.cloneTeamMember {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: none;
+}
+
+.memberTile {
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+.contextResetPanel {
+  background: transparent;
+}
+
+.templateCard:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.templateCardActive {
+  border-color: var(--dsw-alias-state-business-primary);
+  box-shadow: none;
+}
+
+.selectedLeader,
+.selectedMemberRow[data-leader] {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+/* Tabs and chips */
+
+.memberTab {
+  height: 30px;
+  padding: 0 10px;
+  border: 0.5px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+}
+
+.memberTab:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.memberTabActive {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.memberTabWithActions {
+  padding-right: 26px;
+}
+
+.createModeTab,
+.leaderLegend,
+.badge {
+  border-radius: 999px;
+}
+
+.badge {
+  padding: 1px 8px;
+  background: var(--dsw-alias-bg-layer-3);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.badgeSuccess {
+  background: transparent;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.createModeTabs {
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.createModeTab {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+/* Sidebar-like navigation inside the workbench */
+
+.teamNavigatorItem {
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.teamNavigatorItemActive {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.teamNavigatorTitle {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Headings */
+
+.sectionHeading,
+.settingsTitle,
+.title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.sectionDescription,
+.settingsDescription,
+.subtitle {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* Avatars become quiet neutral squares, as in Harness lists. */
+
+.memberAvatar,
+.memberTileAvatar,
+.assistantPickAvatar,
+.addMemberAvatar,
+.cloneTeamAvatar,
+.assistantBuilderAvatar,
+.emptyAvatar {
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-3);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Errors read like Harness notices, not cards. */
+
+.inlineError,
+.workbenchError,
+.error {
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* Focus ring, scoped to Hive surfaces only. */
+
+.section button:focus-visible,
+.fullscreenWorkbench button:focus-visible,
+.settingsSection button:focus-visible {
+  outline: 1px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
 }
