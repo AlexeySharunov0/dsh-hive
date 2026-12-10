@@ -145,8 +145,8 @@ if (noServe) {
 console.log(`
 Next steps:
   1. Open the URL Harness prints below. Keep the ?token=… part, it authorises the page.
-  2. The Hive launcher is the floating pill on the left edge, about two thirds
-     down the window. Click it to open the workbench.
+  2. Click "Hive" in the sidebar footer, directly above Settings. When the
+     sidebar is collapsed it is the round icon next to the settings gear.
      Cannot find it? Settings → Hive → "Open workbench".
   3. In the workbench press + in the team list, pick a template, choose a
      workspace, then press "Create and start".
