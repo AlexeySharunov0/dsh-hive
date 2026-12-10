@@ -451,4 +451,8 @@ export const catalog: Record<string, Translation> = {
 
   'Open in Harness': { zh: '在 Harness 中打开', ru: 'Открыть в Harness' },
   'Open leader chat': { zh: '打开 Leader 对话', ru: 'Открыть чат лидера' },
+
+  'Drag to resize the inspector': { zh: '拖动调整检查器高度', ru: 'Потяните, чтобы изменить высоту' },
+
+  'Start team': { zh: '启动团队', ru: 'Запустить команду' },
 }

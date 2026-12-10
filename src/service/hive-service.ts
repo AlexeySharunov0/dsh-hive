@@ -504,6 +504,8 @@ export class HiveService extends Service {
       leaderSlotId,
       state: 'draft',
       directMemberChat: input.directMemberChat ?? this.config.directMemberChatDefault,
+      disputeProtocol: input.disputeProtocol ?? false,
+      disputes: {},
       members,
       retiredSessions: {},
       tasks: {},
@@ -548,6 +550,8 @@ export class HiveService extends Service {
       leaderSlotId,
       state: 'draft',
       directMemberChat: source.directMemberChat,
+      disputeProtocol: source.disputeProtocol,
+      disputes: {},
       members,
       retiredSessions: {},
       tasks: {},
@@ -878,6 +882,7 @@ export class HiveService extends Service {
       name: input.name,
       workspaceId: input.workspaceId,
       directMemberChat: true,
+      disputeProtocol: input.templateId === 'software-dev',
       members,
     })
     return this.startTeam(draft.id)
@@ -954,7 +959,9 @@ export class HiveService extends Service {
     const now = new Date().toISOString()
     const next = await this.store.updateTeam(teamId, current => ({
       ...current,
-      state: 'active',
+      // Detach hands the team back to the start flow: sessions were disposed and
+      // new ids are not online yet, so `active` would be a lie.
+      state: 'error',
       members: mapMembers(current.members, member => ({
         ...member,
         sessionId: `dsh-hive:${randomUUID()}`,
@@ -969,7 +976,9 @@ export class HiveService extends Service {
     this.memoryCache.delete(teamId)
     await this.activity('team.forced_detach', teamId, next.revision, `Team ${team.name} detached from stale sessions`)
     this.publish('team', teamId, next.revision, 'team.forced_detach')
-    return next
+    // Fresh sessions are created right away; if activation fails the team stays
+    // in `error`, which the recovery panel can retry.
+    return this.requireRuntime().startTeam(teamId)
   }
 
   async forceDelete(teamId: string, confirmation: string): Promise<void> {

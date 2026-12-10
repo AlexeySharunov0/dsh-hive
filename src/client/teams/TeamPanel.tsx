@@ -914,6 +914,19 @@ function TeamCard({
     }
   }
 
+  async function startTeam(): Promise<void> {
+    setBusy(true)
+    try {
+      await callHive('team.start', { id: team.id }, team.revision)
+      setError(undefined)
+      await onChanged()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function forceDetach(): Promise<void> {
     setBusy(true)
     try {
@@ -1052,6 +1065,11 @@ function TeamCard({
             <span>{t('Its sessions are held by another process. Detach them to continue with fresh sessions, or delete the team.')}</span>
           </div>
           <div className={css.recoveryActions}>
+            {team.state === 'error' && (
+              <button type="button" className={css.manageButton} disabled={busy} onClick={() => { void startTeam() }}>
+                {t('Start team')}
+              </button>
+            )}
             <button type="button" className={css.dangerButton} disabled={busy} onClick={() => { void forceDetach() }}>
               {t('Detach sessions')}
             </button>
