@@ -77,8 +77,17 @@ After `npm start` prints the URL:
    Tasks, timeline, usage, memory and health are in the bottom inspector; files and
    Git diffs are in the right panel.
 
-The same launcher appears inside DeepSeek Harness Desktop after installing the plugin
-into the `desktop` profile (`npm start -- --profile desktop`) and restarting the app.
+### Desktop
+
+```bash
+npm start -- --profile desktop
+```
+
+The `desktop` profile is owned by the Electron application: the plain `dsh` CLI
+refuses to manage it, so the launcher calls the CLI that ships inside the app.
+Quit DeepSeek Harness Desktop completely (`Cmd+Q`) and reopen it to load Hive;
+restarting also ends the current chat session. The same launcher and
+**Settings → Hive** appear there.
 
 ### Manual install
 
