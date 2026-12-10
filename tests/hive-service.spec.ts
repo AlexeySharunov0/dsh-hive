@@ -435,6 +435,18 @@ describe('HiveService', () => {
     })).rejects.toMatchObject({ code: 'WORKSPACE_UNAVAILABLE' })
   })
 
+  it('rejects a fallback model without both provider and model', async () => {
+    const { service } = createHarness()
+    await expect(service.createAssistant({
+      ...assistantInput(),
+      fallbackProvider: 'openai',
+    })).rejects.toMatchObject({ code: 'MODEL_REFERENCE_INVALID' })
+    await expect(service.createAssistant({
+      ...assistantInput(),
+      fallbackModel: 'codex',
+    })).rejects.toMatchObject({ code: 'MODEL_REFERENCE_INVALID' })
+  })
+
   it('rejects malformed Skill names before storing a template', async () => {
     const { service } = createHarness()
     await expect(service.createAssistant({

@@ -424,4 +424,11 @@ export const catalog: Record<string, Translation> = {
   'Health check': { zh: '健康检查', ru: 'Проверка состояния' },
   'Checking what the plugin can reach.': { zh: '检查插件可以访问的资源。', ru: 'Проверяем, что доступно плагину.' },
   'Copy report': { zh: '复制报告', ru: 'Копировать отчёт' },
+
+  'Fallback model (optional)': { zh: '备用模型（可选）', ru: 'Резервная модель (необязательно)' },
+  'Fallback provider': { zh: '备用 Provider', ru: 'Резервный провайдер' },
+  'Fallback model': { zh: '备用模型', ru: 'Резервная модель' },
+  'None': { zh: '无', ru: 'Нет' },
+  'Select a model': { zh: '选择模型', ru: 'Выберите модель' },
+  'Used when the primary model is not available in this profile.': { zh: '当主要模型在当前 Profile 不可用时使用。', ru: 'Используется, если основная модель недоступна в этом профиле.' },
 }

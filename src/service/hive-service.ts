@@ -1210,6 +1210,24 @@ export class HiveService extends Service {
       throw new HiveError('MCP_REFERENCE_INVALID', `Invalid MCP Server name '${invalidMcpServer}'`)
     }
     await this.validateReasoningEffort(input.provider, input.model, input.reasoningEffort)
+    if (input.fallbackProvider !== undefined || input.fallbackModel !== undefined) {
+      if (input.fallbackProvider === undefined || input.fallbackModel === undefined) {
+        throw new HiveError(
+          'MODEL_REFERENCE_INVALID',
+          'A fallback model needs both a provider and a model id',
+        )
+      }
+      try {
+        await this.ctx.llm.resolveModelInfo(input.fallbackProvider, input.fallbackModel)
+      } catch (error) {
+        throw new HiveError(
+          'MODEL_REFERENCE_INVALID',
+          `Cannot resolve fallback model '${input.fallbackProvider}/${input.fallbackModel}'`,
+          undefined,
+          { cause: error },
+        )
+      }
+    }
     try {
       await this.ctx.agentPresets.resolve(input.agentPresetId)
     } catch (error) {
@@ -1347,6 +1365,8 @@ function assistantInputOf(assistant: AssistantTemplate): CreateAssistantInput {
     provider: assistant.provider,
     model: assistant.model,
     ...(assistant.reasoningEffort === undefined ? {} : { reasoningEffort: assistant.reasoningEffort }),
+    ...(assistant.fallbackProvider === undefined ? {} : { fallbackProvider: assistant.fallbackProvider }),
+    ...(assistant.fallbackModel === undefined ? {} : { fallbackModel: assistant.fallbackModel }),
     agentPresetId: assistant.agentPresetId,
     permissionPresetId: assistant.permissionPresetId,
     skillAllowlist: [...assistant.skillAllowlist],
@@ -1361,6 +1381,12 @@ function normalizeAssistantInput(input: CreateAssistantInput): CreateAssistantIn
     provider: input.provider.trim(),
     model: input.model.trim(),
     ...(input.reasoningEffort === undefined ? {} : { reasoningEffort: input.reasoningEffort.trim() }),
+    ...(input.fallbackProvider === undefined || input.fallbackProvider.trim() === ''
+      ? {}
+      : { fallbackProvider: input.fallbackProvider.trim() }),
+    ...(input.fallbackModel === undefined || input.fallbackModel.trim() === ''
+      ? {}
+      : { fallbackModel: input.fallbackModel.trim() }),
     agentPresetId: input.agentPresetId.trim(),
     permissionPresetId: input.permissionPresetId.trim(),
     skillAllowlist: unique(input.skillAllowlist),

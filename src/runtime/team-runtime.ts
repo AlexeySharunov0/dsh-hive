@@ -57,6 +57,7 @@ export class TeamRuntime {
   private readonly disposeStreamListener: () => void
   private readonly streams = new AssistantStreamTracker()
   private readonly conversationPublishes = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly publishedNodes = new Map<string, Map<string, string>>()
   private readonly messages: TeamMessageDispatcher
   private readonly commands: TeamCommandHandler
   private readonly interactions: TeamInteractionBridge
@@ -201,6 +202,7 @@ export class TeamRuntime {
         this.ctx.logger.warn(`dsh-hive: failed to release session '${member.sessionId}'`, error)
       }
       this.owned.delete(member.sessionId)
+      this.publishedNodes.delete(member.sessionId)
       this.interactions.forget(member.sessionId)
     }
   }
@@ -414,6 +416,7 @@ export class TeamRuntime {
         await owned.handle.agent.whenIdle()
         await this.ctx.sessions.flush(owned.handle.agent.session)
         this.owned.delete(member.sessionId)
+        this.publishedNodes.delete(member.sessionId)
         this.interactions.forget(member.sessionId)
         await owned.handle.dispose()
       }
@@ -491,6 +494,7 @@ export class TeamRuntime {
           this.ctx.logger.warn(`dsh-hive: old session flush failed during reset for ${entry.member.sessionId}`, error)
         }
         this.owned.delete(entry.member.sessionId)
+        this.publishedNodes.delete(entry.member.sessionId)
         this.interactions.forget(entry.member.sessionId)
         await entry.owned.handle.dispose()
       }
@@ -593,6 +597,7 @@ export class TeamRuntime {
           }
           await entry.owned.handle.dispose()
           this.owned.delete(entry.member.sessionId)
+          this.publishedNodes.delete(entry.member.sessionId)
           this.interactions.forget(entry.member.sessionId)
         }
 
@@ -733,14 +738,39 @@ export class TeamRuntime {
       const team = this.service.getTeam(owned.teamId)
       const member = team.members[owned.slotId]
       if (member === undefined) return
+      const conversation = this.projectMemberConversation(
+        team,
+        member,
+        liveSessionEvents(owned.handle.agent.session),
+      )
       this.service.publishConversation(
         team.id,
         team.revision,
-        this.projectMemberConversation(team, member, liveSessionEvents(owned.handle.agent.session)),
+        this.incrementalConversation(sessionId, conversation),
       )
     } catch (error) {
       this.ctx.logger.warn('dsh-hive: failed to publish interaction update', error)
     }
+  }
+
+  /**
+   * Streaming nodes keep their id while their text grows, so the delta is
+   * computed per node id instead of per sequence number. A node that vanished
+   * (history truncation or a reset) forces a full snapshot.
+   */
+  private incrementalConversation(
+    sessionId: string,
+    conversation: MemberConversationView,
+  ): MemberConversationView {
+    const previous = this.publishedNodes.get(sessionId)
+    const current = new Map<string, string>()
+    for (const node of conversation.nodes) current.set(node.id, JSON.stringify(node))
+    this.publishedNodes.set(sessionId, current)
+    if (previous === undefined) return conversation
+    const removed = [...previous.keys()].some(id => !current.has(id))
+    if (removed) return conversation
+    const changed = conversation.nodes.filter(node => previous.get(node.id) !== current.get(node.id))
+    return { ...conversation, nodes: changed, incremental: true }
   }
 
   private async startTeamUnlocked(teamId: string): Promise<TeamAggregate> {
@@ -834,10 +864,11 @@ export class TeamRuntime {
 
     try {
       this.activating.set(member.sessionId, { teamId: team.id, slotId: member.id })
+      const model = await this.resolveMemberModel(member)
       const modelSelection: ModelSelectionRef = {
         current: {
-          provider: member.assistantSnapshot.provider,
-          model: member.assistantSnapshot.model,
+          provider: model.provider,
+          model: model.model,
           ...(member.reasoningEffort === undefined
             ? {}
             : { reasoningEffort: ReasoningEffortId(member.reasoningEffort) }),
@@ -975,8 +1006,8 @@ export class TeamRuntime {
         }
       }
       const agentOptions = {
-        provider: member.assistantSnapshot.provider,
-        model: member.assistantSnapshot.model,
+        provider: model.provider,
+        model: model.model,
       }
       const handle = persisted
         ? await this.ctx.agents.resume({ resumeSessionId: sessionId, agentOptions, setup })
@@ -1024,6 +1055,33 @@ export class TeamRuntime {
   }
 
 
+
+  /**
+   * Prefer the assistant model, but fall back when this profile cannot resolve
+   * it (removed provider, renamed model) instead of failing the whole team.
+   */
+  private async resolveMemberModel(
+    member: TeamMemberSlot,
+  ): Promise<{ provider: string; model: string }> {
+    const primary = {
+      provider: member.assistantSnapshot.provider,
+      model: member.assistantSnapshot.model,
+    }
+    const fallbackProvider = member.assistantSnapshot.fallbackProvider
+    const fallbackModel = member.assistantSnapshot.fallbackModel
+    if (fallbackProvider === undefined || fallbackModel === undefined) return primary
+    if (fallbackProvider === primary.provider && fallbackModel === primary.model) return primary
+    try {
+      await this.ctx.llm.resolveModelInfo(primary.provider, primary.model)
+      return primary
+    } catch (error) {
+      this.ctx.logger.warn(
+        `dsh-hive: member '${member.displayName}' cannot resolve ${primary.provider}/${primary.model}; using the fallback`,
+        error,
+      )
+      return { provider: fallbackProvider, model: fallbackModel }
+    }
+  }
 
   private assertToolIdentity(agent: Agent | undefined, teamId: string, slotId: string): void {
     if (agent === undefined) throw new HiveError('INVALID_REQUEST', 'Team tool requires an Agent caller')

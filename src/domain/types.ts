@@ -47,6 +47,8 @@ export function snapshotAssistant(assistant: AssistantTemplate): AssistantSnapsh
     provider: assistant.provider,
     model: assistant.model,
     ...(assistant.reasoningEffort === undefined ? {} : { reasoningEffort: assistant.reasoningEffort }),
+    ...(assistant.fallbackProvider === undefined ? {} : { fallbackProvider: assistant.fallbackProvider }),
+    ...(assistant.fallbackModel === undefined ? {} : { fallbackModel: assistant.fallbackModel }),
     agentPresetId: assistant.agentPresetId,
     permissionPresetId: assistant.permissionPresetId,
     skillAllowlist: [...assistant.skillAllowlist],

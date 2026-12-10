@@ -215,6 +215,8 @@ export interface MemberConversationView {
   throughSeq: number
   status: 'offline' | 'starting' | 'idle' | 'running' | 'waiting_approval' | 'error'
   nodes: ConversationNode[]
+  /** True when `nodes` only carries additions and updates since the last push. */
+  incremental?: boolean
   pendingInteractions: PendingInteractionView[]
   contextUsage?: {
     usedTokens: number

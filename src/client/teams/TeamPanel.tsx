@@ -32,6 +32,7 @@ import { isTeamExecuting } from '../team-status.js'
 import type { WorkspaceChoice } from '../types.js'
 import { ConversationColumn } from '../workbench/ConversationColumn.js'
 import { WorkbenchInspector } from '../workbench/Inspector.js'
+import { mergeConversationDelta } from '../conversation-nodes.js'
 import { TeamTemplates } from './TeamTemplates.js'
 import { WorkspacePanel } from '../workspace/WorkspacePanel.js'
 import { t } from '../i18n/index.js'
@@ -259,8 +260,12 @@ function TeamWorkbench({
       setWorkspaceRefreshSignal(current => current + 1)
       setSnapshot(current => {
         if (current === undefined) return current
+        const existing = current.conversations.find(item => item.slotId === conversation.slotId)
+        const merged = conversation.incremental === true && existing !== undefined
+          ? mergeConversationDelta(existing, conversation)
+          : conversation
         const conversations = current.conversations.filter(item => item.slotId !== conversation.slotId)
-        return { ...current, conversations: [...conversations, conversation] }
+        return { ...current, conversations: [...conversations, merged] }
       })
       setError(undefined)
       return

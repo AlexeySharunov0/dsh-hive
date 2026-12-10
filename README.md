@@ -30,6 +30,8 @@ layer: a task board, a durable mailbox and a shared working directory.
   timeline, token usage, the shared memory and health checks.
 - **Workspace panel.** Browse and search files, preview text files and review Git
   diffs without leaving the workbench.
+- **Model fallback.** An assistant can name a second provider/model; when the primary
+  one cannot be resolved in the current profile, members start on the fallback.
 - **Live alerts.** A counter on the launcher, a warning dot on tabs, the window title
   and optional desktop notifications when a member needs an answer.
 - **Templates.** Development, review, docs and research teams are two clicks away.

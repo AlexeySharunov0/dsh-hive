@@ -802,6 +802,9 @@ function AssistantForm({
   const [mcpLoading, setMcpLoading] = useState(false)
   const [mcpError, setMcpError] = useState<string>()
   const [error, setError] = useState<string>()
+  const [fallbackProvider, setFallbackProvider] = useState(assistant?.fallbackProvider ?? '')
+  const [fallbackModel, setFallbackModel] = useState(assistant?.fallbackModel ?? '')
+  const fallbackModels = catalog?.models[fallbackProvider] ?? []
   const modelCapabilities = useModelCapabilities(provider, modelChoice)
 
   useEffect(() => {
@@ -815,6 +818,10 @@ function AssistantForm({
       return models[0]?.id ?? ''
     })
   }, [models])
+  useEffect(() => {
+    setFallbackModel(current => (fallbackModels.some(candidate => candidate.id === current) ? current : ''))
+  }, [fallbackModels])
+
   useEffect(() => {
     if (modelCapabilities.loading || modelCapabilities.value === undefined) return
     const efforts = modelCapabilities.value.reasoning?.efforts ?? []
@@ -895,6 +902,9 @@ function AssistantForm({
         permissionPresetId,
         skillAllowlist: selectedSkills,
         mcpServers: selectedMcpServers,
+        ...(fallbackProvider === '' || fallbackModel === ''
+          ? {}
+          : { fallbackProvider, fallbackModel }),
       }
       if (assistant === undefined) {
         await callHive('assistant.create', value)
@@ -949,6 +959,30 @@ function AssistantForm({
           </Field>
         )}
         {modelCapabilities.error && <span className={conversationCss.composerError}>{modelCapabilities.error}</span>}
+        <Field label={t('Fallback model (optional)')}>
+          <div className={css.fieldRow}>
+            <select
+              value={fallbackProvider}
+              onChange={event => { setFallbackProvider(event.target.value); setFallbackModel('') }}
+              className={css.input}
+              aria-label={t('Fallback provider')}
+            >
+              <option value="">{t('None')}</option>
+              {providers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+            <select
+              value={fallbackModel}
+              onChange={event => { setFallbackModel(event.target.value) }}
+              className={css.input}
+              aria-label={t('Fallback model')}
+              disabled={fallbackProvider === ''}
+            >
+              <option value="">{t('Select a model')}</option>
+              {fallbackModels.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </div>
+          <span className={css.hint}>{t('Used when the primary model is not available in this profile.')}</span>
+        </Field>
         <Field label="Agent Preset">
           <select required value={agentPresetId} onChange={event => { setAgentPresetId(event.target.value) }} className={css.input}>
             {presets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
