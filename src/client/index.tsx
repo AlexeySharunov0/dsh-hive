@@ -13,7 +13,7 @@ import {
 import { HiveSidebarAction } from './sidebar.js'
 
 export const name = 'dsh-hive-client'
-export const inject = ['slots', 'workspaces']
+export const inject = ['slots', 'workspaces', 'uiWorkspace']
 
 export function apply(ctx: ClientContext): void {
   ctx.slots.inject('settings.section', () => ctx.slots.register(
@@ -30,7 +30,10 @@ export function apply(ctx: ClientContext): void {
       id: 'dsh-hive',
       order: 20,
       label: 'Hive team',
-      inject: (): { pickWorkspace: () => Promise<WorkspaceChoice | null> } => ({
+      inject: (): {
+        pickWorkspace: () => Promise<WorkspaceChoice | null>
+        openSession: (sessionId: string) => void
+      } => ({
         pickWorkspace: async () => {
           const { path } = await callHive('workspace.pick')
           if (path === null) return null
@@ -40,6 +43,13 @@ export function apply(ctx: ClientContext): void {
             path: workspace.path,
             title: workspace.title,
           }
+        },
+        openSession: (sessionId: string) => {
+          // uiWorkspace selects the Session and shows it in the native chat.
+          const service = (ctx as unknown as {
+            uiWorkspace?: { openSession: (target: string) => void }
+          }).uiWorkspace
+          service?.openSession(sessionId)
         },
       }),
     },

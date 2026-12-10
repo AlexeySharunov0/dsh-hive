@@ -442,6 +442,11 @@ async function dispatch(service: HiveService, request: HiveRequest): Promise<unk
     case 'workspace.pick': {
       return service.pickWorkspaceDirectory()
     }
+    case 'team.ui.setVisible': {
+      const payload = z.object({ visible: z.boolean() }).strict().parse(request.payload)
+      service.setWorkbenchVisible(payload.visible)
+      return null
+    }
     case 'team.task.create': {
       const payload = z.object({
         teamId: z.string().min(1),

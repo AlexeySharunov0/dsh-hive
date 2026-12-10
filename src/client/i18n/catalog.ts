@@ -448,4 +448,7 @@ export const catalog: Record<string, Translation> = {
   'Hide the team list': { zh: '隐藏团队列表', ru: 'Скрыть список команд' },
   'Show the team list': { zh: '显示团队列表', ru: 'Показать список команд' },
   'Expand conversation': { zh: '放大对话', ru: 'Развернуть диалог' },
+
+  'Open in Harness': { zh: '在 Harness 中打开', ru: 'Открыть в Harness' },
+  'Open leader chat': { zh: '打开 Leader 对话', ru: 'Открыть чат лидера' },
 }

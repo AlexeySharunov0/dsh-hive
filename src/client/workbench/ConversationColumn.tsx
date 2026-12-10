@@ -57,6 +57,7 @@ export function ConversationColumn({
   onTeamChanged,
   expanded,
   onExpandedChange,
+  onOpenNative,
 }: {
   team: TeamView
   member: TeamView['members'][string]
@@ -66,6 +67,7 @@ export function ConversationColumn({
   onTeamChanged: () => Promise<void>
   expanded: boolean
   onExpandedChange: (expanded: boolean) => void
+  onOpenNative: () => void
 }): JSX.Element {
   const [content, setContent] = useState('')
   const [sending, setSending] = useState(false)
@@ -414,6 +416,16 @@ export function ConversationColumn({
         </div>
         <div className={css.columnHeaderActions}>
           <span className={css.columnStatus}>{statusLabel}</span>
+          <Tooltip label={t('Open in Harness')} side="bottom" delayMs={400}>
+            <button
+              type="button"
+              className={css.columnNativeButton}
+              aria-label={t('Open in Harness')}
+              onClick={onOpenNative}
+            >
+              ↗
+            </button>
+          </Tooltip>
           {!expanded && (
             <Tooltip label={t('Expand conversation')} side="bottom" delayMs={400}>
               <button

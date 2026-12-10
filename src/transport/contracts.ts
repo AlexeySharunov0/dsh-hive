@@ -56,6 +56,7 @@ export const HIVE_METHODS = [
   'team.workspace.diff',
   'workspace.pick',
   'team.dissolve',
+  'team.ui.setVisible',
   'team.task.create',
   'team.task.decide',
   'team.workspace.read',
@@ -564,6 +565,7 @@ export interface HiveRequestMap {
   'team.forceDelete': { payload: { teamId: string; confirmation: string }; result: null }
   'system.health': { payload: { teamId?: string }; result: HealthReportView }
   'team.dissolve': { payload: { teamId: string; confirmation: string }; result: null }
+  'team.ui.setVisible': { payload: { visible: boolean }; result: null }
 }
 
 export type HivePayload<M extends HiveMethod> = HiveRequestMap[M]['payload']

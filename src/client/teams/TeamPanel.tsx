@@ -27,7 +27,7 @@ import {
   toggleVisibleMemberSlot,
 } from '../member-visibility.js'
 import { AnimatedModal, Empty, Field } from '../shared.js'
-import { openTeam } from '../store.js'
+import { closeHive, openTeam } from '../store.js'
 import { isTeamExecuting } from '../team-status.js'
 import type { WorkspaceChoice } from '../types.js'
 import { ConversationColumn } from '../workbench/ConversationColumn.js'
@@ -44,6 +44,7 @@ export function TeamPanel({
   createRequest,
   selectedTeamId,
   pickWorkspace,
+  openSession,
   onChanged,
 }: {
   catalog: CatalogView | undefined
@@ -52,6 +53,7 @@ export function TeamPanel({
   createRequest: number
   selectedTeamId: string | undefined
   pickWorkspace: () => Promise<WorkspaceChoice | null>
+  openSession: (sessionId: string) => void
   onChanged: () => Promise<void>
 }): JSX.Element {
   const [creating, setCreating] = useState(false)
@@ -107,6 +109,7 @@ export function TeamPanel({
         : <TeamWorkbench
           team={selectedTeam}
           catalog={catalog}
+          openSession={openSession}
           assistants={assistants}
           permissionPresets={catalog?.permissionPresets ?? []}
           pickWorkspace={pickWorkspace}
@@ -211,6 +214,7 @@ export function TeamPanel({
 function TeamWorkbench({
   team,
   catalog,
+  openSession,
   assistants,
   permissionPresets,
   pickWorkspace,
@@ -218,6 +222,7 @@ function TeamWorkbench({
 }: {
   team: TeamView
   catalog: CatalogView | undefined
+  openSession: (sessionId: string) => void
   assistants: AssistantView[]
   permissionPresets: CatalogView['permissionPresets']
   pickWorkspace: () => Promise<WorkspaceChoice | null>
@@ -374,6 +379,19 @@ function TeamWorkbench({
           )
         })}
         <span className={css.manageButtonWrap}>
+          <Button
+            variant="outline"
+            size="sm"
+            className={css.manageButton}
+            onClick={() => {
+              const leader = team.members[team.leaderSlotId]
+              if (leader === undefined) return
+              openSession(leader.sessionId)
+              closeHive()
+            }}
+          >
+            {t('Open leader chat')}
+          </Button>
           {!workspaceVisible && (
             <Button
               variant="ghost"
@@ -433,6 +451,10 @@ function TeamWorkbench({
                 onTeamChanged={onChanged}
                 expanded={expandedSlotId === member.id}
                 onExpandedChange={expanded => { setExpandedSlotId(expanded ? member.id : undefined) }}
+                onOpenNative={() => {
+                  openSession(member.sessionId)
+                  closeHive()
+                }}
               />
             ))}
           </div>

@@ -39,6 +39,8 @@ type PendingInteractionRecord = PendingQuestionRecord | PendingApprovalRecord
 
 export interface TeamInteractionScope {
   acceptsSession: (sessionId: string) => boolean
+  /** When the workbench is closed, let the native conversation answer instead. */
+  isWorkbenchVisible?: () => boolean
   onChange: (sessionId: string) => void
 }
 
@@ -132,12 +134,20 @@ export class TeamInteractionBridge {
    * @param next - delegate the decision to the remaining answerers.
    * @returns the human's outcome, or the delegated outcome.
    */
+  private isWorkbenchOpen(): boolean {
+    for (const scope of this.scopes) {
+      if (scope.isWorkbenchVisible !== undefined && !scope.isWorkbenchVisible()) return false
+    }
+    return true
+  }
+
   private askApproval(
     request: ApprovalRequestEvent,
     next: () => Promise<ApprovalOutcome>,
   ): Promise<ApprovalOutcome> {
     const sessionId = String(request.agent.id)
     if (!this.acceptsSession(sessionId)) return next()
+    if (this.isWorkbenchOpen() === false) return next()
     const reason = request.displayReason?.en ?? request.reason
     return new Promise<ApprovalOutcome>((resolve, reject) => {
       const record: PendingApprovalRecord = {
@@ -170,6 +180,7 @@ export class TeamInteractionBridge {
   ): Promise<AskUserQuestionAnswer> {
     const sessionId = request.agent === undefined ? undefined : String(request.agent.id)
     if (sessionId === undefined || !this.acceptsSession(sessionId)) return next()
+    if (this.isWorkbenchOpen() === false) return next()
     const questions = request.questions.map(toQuestionView)
     return new Promise<AskUserQuestionAnswer>((resolve, reject) => {
       const record: PendingQuestionRecord = {

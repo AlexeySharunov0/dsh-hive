@@ -130,6 +130,7 @@ export class HiveService extends Service {
   private readonly workspace: WorkspaceService
   private readonly memoryCache = new Map<string, string>()
   private sseClients = 0
+  private workbenchVisible = false
 
   constructor(
     ctx: Context,
@@ -978,6 +979,15 @@ export class HiveService extends Service {
     }
     await this.requireRuntime().forceReleaseTeam(teamId)
     await this.deleteTeamRecords(teamId)
+  }
+
+  /** The interaction bridge only claims approvals while the workbench is open. */
+  get isWorkbenchVisible(): boolean {
+    return this.workbenchVisible
+  }
+
+  setWorkbenchVisible(visible: boolean): void {
+    this.workbenchVisible = visible
   }
 
   setSseClientCount(count: number): void {

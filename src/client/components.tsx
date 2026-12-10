@@ -117,9 +117,19 @@ export function HiveSettingsSection(_props: SettingsSectionOwnerProps): JSX.Elem
   )
 }
 
-export function HiveOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<WorkspaceChoice | null> }): JSX.Element | null {
+export function HiveOverlay({
+  pickWorkspace,
+  openSession,
+}: {
+  pickWorkspace: () => Promise<WorkspaceChoice | null>
+  openSession: (sessionId: string) => void
+}): JSX.Element | null {
   const [navigatorOpen, setNavigatorOpen] = useState(readNavigatorOpen)
   const { visible, createTeamRequest, selectedTeamId } = useHiveUi()
+  useEffect(() => {
+    // While the overlay is closed, approvals and questions belong to the native chat.
+    void callHive('team.ui.setVisible', { visible }).catch(() => {})
+  }, [visible])
   const { catalog, assistants, teams, error, load } = useHiveData(true)
   const selectedTeam = teams.find(team => team.id === selectedTeamId)
   const headerTitle = selectedTeam?.name ?? t('Agent 团队')
@@ -217,6 +227,7 @@ export function HiveOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<Wo
             createRequest={createTeamRequest}
             selectedTeamId={selectedTeamId}
             pickWorkspace={pickWorkspace}
+            openSession={openSession}
             onChanged={load}
           />
         </main>

@@ -133,6 +133,14 @@ Removing the plugin never touches your workspaces.
 - **Inspector** (bottom): tasks, timeline, usage, memory and health.
 - **Workspace** (right): file tree, search, preview, Git changes and diffs.
 
+## Chatting in the normal Harness chat
+
+Press **Open leader chat** in the workbench header (or the ↗ button on any member
+column) to leave the overlay and continue the conversation in the ordinary Harness
+chat. Member Sessions are attached to the team workspace, so they also appear in the
+sidebar under that workspace. While the Hive overlay is closed, approvals and
+questions are answered by the native chat instead of the workbench cards.
+
 ## Tasks, gates and dependencies
 
 Members use the `team_*` tools; you can also create tasks from the inspector.

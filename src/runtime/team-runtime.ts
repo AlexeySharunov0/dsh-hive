@@ -78,6 +78,7 @@ export class TeamRuntime {
     })
     this.interactions = new TeamInteractionBridge(ctx, {
       acceptsSession: sessionId => this.owned.has(sessionId),
+      isWorkbenchVisible: () => this.service.isWorkbenchVisible,
       onChange: sessionId => { this.publishOwnedConversation(sessionId) },
     })
     this.disposeStatusListener = ctx.on('agent/status', ({ agent, status }) => {
