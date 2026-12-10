@@ -17,6 +17,7 @@ import css from './Hive.module.css'
 import type {
   AssistantView,
   CatalogView,
+  HealthReportView,
   TeamView,
 } from '../transport/contracts.js'
 import { t, useLocale } from './i18n/index.js'
@@ -371,6 +372,7 @@ export function HiveSettingsSection(_props: SettingsSectionOwnerProps): JSX.Elem
       </div>
       {error && <div role="alert" className={css.error}>{error}</div>}
       <NotificationToggle />
+      <HealthSummary />
       <AssistantPanel catalog={catalog} assistants={assistants} onChanged={load} />
     </section>
   )
@@ -493,6 +495,76 @@ function NotificationToggle(): JSX.Element {
         <small>{t('Uses desktop notifications; the browser asks for permission once.')}</small>
       </span>
     </label>
+  )
+}
+
+function HealthSummary(): JSX.Element {
+  const [report, setReport] = useState<HealthReportView>()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string>()
+  const [copied, setCopied] = useState(false)
+
+  const run = useCallback(async () => {
+    setLoading(true)
+    try {
+      const next = await callHive('system.health', {})
+      setReport(next)
+      setError(undefined)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { void run() }, [run])
+
+  async function copy(): Promise<void> {
+    if (report === undefined) return
+    await navigator.clipboard?.writeText(JSON.stringify(report, null, 2))
+    setCopied(true)
+    window.setTimeout(() => { setCopied(false) }, 1500)
+  }
+
+  return (
+    <section className={css.healthBlock}>
+      <div className={css.healthHeader}>
+        <div>
+          <strong>{t('Health check')}</strong>
+          <small>{report === undefined
+            ? t('Checking what the plugin can reach.')
+            : t('plugin {version} · node {node}', { version: report.pluginVersion, node: report.nodeVersion })}</small>
+        </div>
+        <div className={css.healthActions}>
+          <Button variant="ghost" size="sm" onClick={() => { void run() }} disabled={loading}>
+            {loading ? t('Checking…') : t('Run checks')}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => { void copy() }} disabled={report === undefined}>
+            {copied ? t('已复制') : t('Copy report')}
+          </Button>
+        </div>
+      </div>
+      {error && <div role="alert" className={css.error}>{error}</div>}
+      <ul className={css.healthList}>
+        {(report?.checks ?? []).map(check => (
+          <li key={check.id} className={css.healthRow}>
+            <span className={`${css.healthDot} ${check.status === 'ok' ? css.healthOk : check.status === 'warn' ? css.healthWarn : css.healthError}`} />
+            <strong>{check.id}</strong>
+            <span>{check.detail}</span>
+          </li>
+        ))}
+      </ul>
+      {report !== undefined && (
+        <p className={css.healthCounts}>
+          {t('{teams} teams · {members} members · {messages} messages · {watchers} watchers', {
+            teams: report.counts.teams,
+            members: report.counts.members,
+            messages: report.counts.messages,
+            watchers: report.watchers,
+          })}
+        </p>
+      )}
+    </section>
   )
 }
 

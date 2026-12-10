@@ -31,6 +31,7 @@ import { insertWorkspaceFileMention, workspaceFileMention } from '../file-mentio
 import { CrownIcon } from '../icons/CrownIcon.js'
 import { DeepThinkIcon } from '../icons/DeepThinkIcon.js'
 import { shouldSubmitComposer } from '../keyboard.js'
+import { PROMPT_TEMPLATES } from '../prompt-templates.js'
 import { memberStatusLabel, permissionLabel } from '../labels.js'
 import {
   defaultReasoningLabel,
@@ -81,6 +82,7 @@ export function ConversationColumn({
   const [composerCandidateIndex, setComposerCandidateIndex] = useState(0)
   const [composerCandidatesLoading, setComposerCandidatesLoading] = useState(false)
   const [composerCandidatesError, setComposerCandidatesError] = useState<string>()
+  const [templatesOpen, setTemplatesOpen] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const composerTriggerOptionsRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -437,6 +439,30 @@ export function ConversationColumn({
           </>}
       </div>
       <form className={css.composer} onSubmit={(event) => { void send(event) }}>
+        {templatesOpen && (
+          <div className={css.templateMenu} role="menu" aria-label={t('Message templates')}>
+            <div className={css.composerTriggerHeading}>
+              <strong>{t('Message templates')}</strong>
+              <span>{t('Click to insert, then replace the placeholder.')}</span>
+            </div>
+            {PROMPT_TEMPLATES.map(template => (
+              <button
+                key={template.id}
+                type="button"
+                role="menuitem"
+                className={css.templateMenuItem}
+                onClick={() => {
+                  setContent(template.prompt)
+                  setTemplatesOpen(false)
+                  requestAnimationFrame(() => { textareaRef.current?.focus() })
+                }}
+              >
+                <strong>{t(template.label)}</strong>
+                <span>{template.prompt}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {composerTrigger !== undefined && (
           <div
             id={composerMenuId}
@@ -495,6 +521,13 @@ export function ConversationColumn({
           onCompositionStart={() => { composing.current = true }}
           onCompositionEnd={() => { composing.current = false }}
           onKeyDown={event => {
+            if (templatesOpen) {
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                setTemplatesOpen(false)
+                return
+              }
+            }
             if (composerTrigger !== undefined) {
               if (event.key === 'ArrowDown' && composerCandidates.length > 0) {
                 event.preventDefault()
@@ -552,6 +585,16 @@ export function ConversationColumn({
               }}
             >
               <IconPaperclipOutlineRegular size={16} />
+            </button>
+            <button
+              type="button"
+              className={`${css.composerIconButton} ${templatesOpen ? css.composerIconButtonActive : ''}`}
+              aria-label={t('Message templates')}
+              aria-expanded={templatesOpen}
+              title={t('Message templates')}
+              onClick={() => { setTemplatesOpen(value => !value) }}
+            >
+              <MessageTemplateIcon size={16} />
             </button>
             <input
               ref={fileInputRef}
@@ -657,6 +700,15 @@ function AssistantSkillsInfo({ skills }: { skills: readonly string[] }): JSX.Ele
           )}
       </div>
     </div>
+  )
+}
+
+function MessageTemplateIcon({ size }: { size: number }): JSX.Element {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2.75 3.25h10.5v7.5H7.5L4.5 13v-2.25H2.75v-7.5Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M5.5 5.75h5M5.5 8h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
   )
 }
 

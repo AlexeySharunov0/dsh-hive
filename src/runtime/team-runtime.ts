@@ -684,6 +684,7 @@ export class TeamRuntime {
     await mapConcurrent(recoverable, this.config.runtimeConcurrency, async team => {
       try {
         await this.exclusive(team.id, async () => {
+          await this.service.loadMemory(team.id)
           await this.ensureMembersOnline(team)
       await this.messages.recover(this.service.getTeam(team.id))
           await this.service.updateRuntimeTeam(
@@ -762,6 +763,7 @@ export class TeamRuntime {
       `Team ${team.name} is starting`,
     )
     try {
+      await this.service.loadMemory(teamId)
       await this.ensureMembersOnline(this.service.getTeam(teamId))
       await this.messages.recover(this.service.getTeam(teamId))
       return await this.service.updateRuntimeTeam(

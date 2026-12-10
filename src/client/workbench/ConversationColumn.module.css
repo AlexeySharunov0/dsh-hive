@@ -1171,3 +1171,55 @@
     animation: none;
   }
 }
+
+.templateMenu {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-alias-shadow-l1);
+  max-height: 260px;
+  overflow: auto;
+}
+
+.templateMenuItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.templateMenuItem:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.templateMenuItem strong {
+  font-size: 12px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.templateMenuItem span {
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+  line-height: 1.4;
+}
+
+.composerIconButtonActive {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}

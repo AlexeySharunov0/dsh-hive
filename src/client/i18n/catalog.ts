@@ -414,4 +414,14 @@ export const catalog: Record<string, Translation> = {
   'Team file': { zh: '团队文件', ru: 'Файл команды' },
   'This file is not a Hive team export': { zh: '该文件不是 Hive 团队导出文件', ru: 'Это не файл экспорта команды Hive' },
   '{count} assistants will be recreated. Their models must exist in this profile.': { zh: '将重新创建 {count} 个助手，其模型必须存在于当前 Profile。', ru: 'Будет создано помощников: {count}. Их модели должны быть доступны в текущем профиле.' },
+
+  'Message templates': { zh: '消息模板', ru: 'Шаблоны сообщений' },
+  'Click to insert, then replace the placeholder.': { zh: '点击插入，然后替换占位内容。', ru: 'Нажмите, чтобы вставить, затем замените подсказку в угловых скобках.' },
+  'Feature': { zh: '功能', ru: 'Функция' },
+  'Bug fix': { zh: '缺陷修复', ru: 'Исправление бага' },
+  'Refactor': { zh: '重构', ru: 'Рефакторинг' },
+  'Review': { zh: '审查', ru: 'Ревью' },
+  'Health check': { zh: '健康检查', ru: 'Проверка состояния' },
+  'Checking what the plugin can reach.': { zh: '检查插件可以访问的资源。', ru: 'Проверяем, что доступно плагину.' },
+  'Copy report': { zh: '复制报告', ru: 'Копировать отчёт' },
 }

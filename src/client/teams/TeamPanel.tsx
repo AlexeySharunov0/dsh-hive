@@ -21,8 +21,9 @@ import css from '../Hive.module.css'
 import { CrownIcon } from '../icons/CrownIcon.js'
 import { memberStatusLabel, taskStatusLabel } from '../labels.js'
 import {
-  initialVisibleMemberSlots,
+  loadVisibleMemberSlots,
   reconcileVisibleMemberSlots,
+  saveVisibleMemberSlots,
   toggleVisibleMemberSlot,
 } from '../member-visibility.js'
 import { AnimatedModal, Empty, Field } from '../shared.js'
@@ -224,7 +225,7 @@ function TeamWorkbench({
   const members = Object.values(team.members)
   const memberIds = members.map(member => member.id)
   const [snapshot, setSnapshot] = useState<TeamWorkbenchView>()
-  const [visibleSlots, setVisibleSlots] = useState(() => initialVisibleMemberSlots(memberIds))
+  const [visibleSlots, setVisibleSlots] = useState(() => loadVisibleMemberSlots(team.id, memberIds))
   const [error, setError] = useState<string>()
   const [memberActionError, setMemberActionError] = useState<string>()
   const [memberActionBusy, setMemberActionBusy] = useState(false)
@@ -293,7 +294,11 @@ function TeamWorkbench({
   }, [expandedSlotId])
 
   function toggleMember(slotId: string): void {
-    setVisibleSlots(current => toggleVisibleMemberSlot(current, slotId))
+    setVisibleSlots(current => {
+      const next = toggleVisibleMemberSlot(current, slotId)
+      saveVisibleMemberSlots(team.id, next)
+      return next
+    })
   }
 
   async function removeMember(): Promise<void> {
