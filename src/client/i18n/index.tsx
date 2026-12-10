@@ -3,31 +3,17 @@ import { catalog, type Locale, type Translation } from './catalog.js'
 
 export type { Locale } from './catalog.js'
 
-export const LOCALES: ReadonlyArray<{ id: Locale; label: string }> = [
-  { id: 'en', label: 'English' },
-  { id: 'zh', label: '中文' },
-  { id: 'ru', label: 'Русский' },
-]
-
 const STORAGE_KEY = 'dsh-hive:locale'
 
 let current: Locale | undefined
 const listeners = new Set<() => void>()
 
-function isLocale(value: string | null): value is Locale {
-  return value === 'en' || value === 'zh' || value === 'ru'
-}
-
+/**
+ * Hive ships with an English interface. The catalogue keeps the other
+ * translations so the text can be revived later, but nothing switches it at
+ * runtime.
+ */
 export function detectLocale(): Locale {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
-    if (isLocale(stored)) return stored
-  } catch {
-    // Private mode can deny storage; fall through to the browser locale.
-  }
-  const preferred = typeof navigator === 'undefined' ? '' : navigator.language.toLowerCase()
-  if (preferred.startsWith('zh')) return 'zh'
-  if (preferred.startsWith('ru')) return 'ru'
   return 'en'
 }
 

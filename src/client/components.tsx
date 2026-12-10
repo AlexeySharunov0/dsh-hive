@@ -20,8 +20,7 @@ import type {
   HealthReportView,
   TeamView,
 } from '../transport/contracts.js'
-import { t, useLocale } from './i18n/index.js'
-import { LocaleSelect } from './i18n/LocaleSelect.js'
+import { t } from './i18n/index.js'
 
 export type { WorkspaceChoice } from './types.js'
 
@@ -75,7 +74,6 @@ function useHiveData(includeTeams: boolean, active = true): {
 }
 
 export function HiveSettingsSection(_props: SettingsSectionOwnerProps): JSX.Element {
-  useLocale()
   const { catalog, assistants, loading, error, load } = useHiveData(false)
   return (
     <section className={css.settingsSection}>
@@ -85,7 +83,6 @@ export function HiveSettingsSection(_props: SettingsSectionOwnerProps): JSX.Elem
           <p className={css.settingsDescription}>{t('管理可在不同团队间复用的助手、模型和权限配置。')}</p>
         </div>
         <div className={css.settingsHeaderActions}>
-          <LocaleSelect className={css.localeSelect ?? ''} />
           <Button variant="ghost" size="sm" onClick={() => { void load() }} disabled={loading}>
             {loading ? t('刷新中…') : t('刷新')}
           </Button>
@@ -103,8 +100,6 @@ export function HiveSettingsSection(_props: SettingsSectionOwnerProps): JSX.Elem
 }
 
 export function HiveOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<WorkspaceChoice | null> }): JSX.Element | null {
-  // Re-render the whole shell when the interface language changes.
-  useLocale()
   const { visible, createTeamRequest, selectedTeamId } = useHiveUi()
   const { catalog, assistants, teams, error, load } = useHiveData(true)
   const selectedTeam = teams.find(team => team.id === selectedTeamId)
@@ -174,7 +169,6 @@ export function HiveOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<Wo
             <p className={css.subtitle} title={headerSubtitle}>{headerSubtitle}</p>
           </div>
           <div className={css.shellHeaderActions}>
-            <LocaleSelect className={css.localeSelect ?? ''} />
             <button type="button" className={css.iconButton} onClick={closeHive} aria-label={t('关闭工作台')}>
               <IconCloseOutlineRegular size={16} />
             </button>
