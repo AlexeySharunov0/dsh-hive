@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
 import { HiveError } from '../domain/errors.js'
 import { AGENT_TEAM_MESSAGE_SOURCE } from '../domain/message-source.js'
-import type { TeamTask } from '../domain/types.js'
+import type { TeamAggregate, TeamDispute, TeamMessage, TeamTask } from '../domain/types.js'
 import type { HiveService } from '../service/hive-service.js'
 import {
   assignmentContent,
@@ -28,6 +28,36 @@ export interface TaskCommandResult {
   awaitingApproval?: boolean
 }
 
+export interface DisputeChallengeInput {
+  taskId: string
+  findings?: Array<{
+    claim: string
+    severity: 'block' | 'change' | 'nit'
+    evidence: string
+    why: string
+    check: string
+  }>
+  noFindings?: boolean
+  checked?: string[]
+}
+
+export interface DisputeRebutInput {
+  taskId: string
+  responses: Array<{
+    findingId: string
+    decision: 'accept' | 'rebut' | 'amend'
+    note?: string
+    evidence?: string
+  }>
+}
+
+export interface DisputeVerdictInput {
+  taskId: string
+  outcome: 'accept' | 'accept-with-changes' | 'reject'
+  findings?: Array<{ findingId: string; accepted: boolean }>
+  note: string
+}
+
 export interface TaskDraftInput {
   title: string
   description?: string
@@ -37,22 +67,43 @@ export interface TaskDraftInput {
   requiresApproval?: boolean
 }
 
+const DISPUTE_ROUND_MS = 10 * 60_000
+
+const ACTIVE_DISPUTE_STATUSES: ReadonlySet<TeamDispute['status']> = new Set([
+  'open',
+  'challenged',
+  'rebutted',
+  'escalated',
+])
+
 export class TeamCommandHandler {
+  private readonly queues = new Map<string, Promise<unknown>>()
+
   constructor(
     private readonly service: HiveService,
     private readonly port: TeamCommandPort,
   ) {}
+
+  /** Task transitions for one team must observe each other's writes. */
+  private serialize<T>(teamId: string, operation: () => Promise<T>): Promise<T> {
+    const previous = this.queues.get(teamId) ?? Promise.resolve()
+    const next = previous.then(operation, operation)
+    this.queues.set(teamId, next.then(() => undefined, () => undefined))
+    return next
+  }
 
   async createTask(
     teamId: string,
     creatorSlotId: string,
     input: TaskDraftInput,
   ): Promise<TaskCommandResult> {
-    const team = this.service.getTeam(teamId)
-    if (team.leaderSlotId !== creatorSlotId) {
-      throw new HiveError('INVALID_REQUEST', 'Only the current team leader may create tasks')
-    }
-    return this.insertTask(teamId, creatorSlotId, input)
+    return this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      if (team.leaderSlotId !== creatorSlotId) {
+        throw new HiveError('INVALID_REQUEST', 'Only the current team leader may create tasks')
+      }
+      return this.insertTask(teamId, creatorSlotId, input)
+    })
   }
 
   /**
@@ -60,8 +111,10 @@ export class TeamCommandHandler {
    * may address any member directly and no approval round-trip is needed.
    */
   async createUserTask(teamId: string, input: TaskDraftInput): Promise<TaskCommandResult> {
-    const team = this.service.getTeam(teamId)
-    return this.insertTask(teamId, team.leaderSlotId, { ...input, requiresApproval: false })
+    return this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      return this.insertTask(teamId, team.leaderSlotId, { ...input, requiresApproval: false })
+    })
   }
 
   private async insertTask(
@@ -142,86 +195,127 @@ export class TeamCommandHandler {
     callerSlotId: string,
     input: {
       taskId: string
-      status: 'pending' | 'assigned' | 'running' | 'blocked' | 'completed' | 'failed' | 'cancelled'
+      status: 'pending' | 'assigned' | 'running' | 'blocked' | 'review' | 'completed' | 'failed' | 'cancelled'
       result?: string
       error?: string
       ownerSlotId?: string
     },
   ): Promise<TaskCommandResult> {
-    const team = this.service.getTeam(teamId)
-    const task = team.tasks[input.taskId]
-    if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${input.taskId}'`)
-    if (callerSlotId !== team.leaderSlotId && task.ownerSlotId !== callerSlotId) {
-      throw new HiveError('INVALID_REQUEST', 'A member may update only its own task')
-    }
-    if (input.ownerSlotId !== undefined) {
-      if (callerSlotId !== team.leaderSlotId) {
-        throw new HiveError('INVALID_REQUEST', 'Only the team leader may reassign tasks')
+    return this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      const task = team.tasks[input.taskId]
+      if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${input.taskId}'`)
+      if (callerSlotId !== team.leaderSlotId && task.ownerSlotId !== callerSlotId) {
+        throw new HiveError('INVALID_REQUEST', 'A member may update only its own task')
       }
-      if (team.members[input.ownerSlotId] === undefined) {
-        throw new HiveError('MEMBER_NOT_FOUND', `Unknown task owner '${input.ownerSlotId}'`)
+      if (input.ownerSlotId !== undefined) {
+        if (callerSlotId !== team.leaderSlotId) {
+          throw new HiveError('INVALID_REQUEST', 'Only the team leader may reassign tasks')
+        }
+        if (team.members[input.ownerSlotId] === undefined) {
+          throw new HiveError('MEMBER_NOT_FOUND', `Unknown task owner '${input.ownerSlotId}'`)
+        }
       }
-    }
-    const nextOwnerSlotId = input.ownerSlotId ?? task.ownerSlotId
-    const ownerChanged = input.ownerSlotId !== undefined && input.ownerSlotId !== task.ownerSlotId
-    const gated = task.requiresApproval === true && task.approval !== 'approved'
-    const shouldDispatchAssignment = ownerChanged
-      && nextOwnerSlotId !== undefined
-      && nextOwnerSlotId !== callerSlotId
-      && !gated
-    const shouldNotifyLeader = callerSlotId !== team.leaderSlotId
-    const notification = shouldDispatchAssignment
-      ? createTaskDispatchMessage({
-        team,
-        senderSlotId: callerSlotId,
-        recipientSlotId: nextOwnerSlotId!,
-        taskId: task.id,
-        type: 'instruction',
-        content: reassignmentContent(task.title, input.result, input.error),
-      })
-      : shouldNotifyLeader
+      const gated = task.requiresApproval === true && task.approval !== 'approved'
+      if (gated && input.status !== 'blocked' && input.status !== 'pending') {
+        throw new HiveError(
+          'INVALID_REQUEST',
+          'This task is waiting for user approval and cannot change status yet',
+        )
+      }
+      const blockedBy = blockingDependencies(team.tasks, task.dependencyIds)
+      if (blockedBy.length > 0
+        && (input.status === 'assigned' || input.status === 'running' || input.status === 'completed')) {
+        throw new HiveError(
+          'INVALID_REQUEST',
+          `This task is blocked by unfinished dependencies: ${blockedBy.join(', ')}`,
+          { blockedBy },
+        )
+      }
+      const dispute = this.disputeForTask(team, task)
+      const disputeActive = dispute !== undefined && ACTIVE_DISPUTE_STATUSES.has(dispute.status)
+      if (disputeActive && input.status === 'completed') {
+        if (dispute.status === 'rebutted'
+          && task.status === 'assigned'
+          && dispute.claims.some(claim => claim.decision === 'accept' || claim.decision === 'amend')) {
+          return await this.resubmitDispute(teamId, task, dispute, input.result)
+        }
+        throw new HiveError(
+          'INVALID_REQUEST',
+          'This task is under an open dispute; close it with team_verdict before completing it',
+        )
+      }
+      if (input.status === 'review'
+        || (input.status === 'completed' && team.disputeProtocol && dispute === undefined)) {
+        return await this.openDispute(teamId, team, task, input.result)
+      }
+      const nextOwnerSlotId = input.ownerSlotId ?? task.ownerSlotId
+      const ownerChanged = input.ownerSlotId !== undefined && input.ownerSlotId !== task.ownerSlotId
+      const shouldDispatchAssignment = ownerChanged
+        && nextOwnerSlotId !== undefined
+        && nextOwnerSlotId !== callerSlotId
+        && !gated
+        && blockedBy.length === 0
+        && input.status !== 'completed'
+        && input.status !== 'failed'
+        && input.status !== 'cancelled'
+      const shouldNotifyLeader = callerSlotId !== team.leaderSlotId
+      const notification = shouldDispatchAssignment
         ? createTaskDispatchMessage({
           team,
           senderSlotId: callerSlotId,
-          recipientSlotId: team.leaderSlotId,
+          recipientSlotId: nextOwnerSlotId!,
           taskId: task.id,
-          type: taskMessageType(input.status),
-          content: taskUpdateContent(task.title, input.status, input.result, input.error),
+          type: 'instruction',
+          content: reassignmentContent(task.title, input.result, input.error),
         })
-        : undefined
-    await this.service.updateRuntimeTeam(
-      teamId,
-      current => ({
-        ...current,
-        tasks: {
-          ...current.tasks,
-          [input.taskId]: {
-            ...current.tasks[input.taskId]!,
-            status: input.status,
-            ...(input.result === undefined ? {} : { result: input.result }),
-            ...(input.error === undefined ? {} : { error: input.error }),
-            ...(input.ownerSlotId === undefined ? {} : { ownerSlotId: input.ownerSlotId }),
-            revision: current.tasks[input.taskId]!.revision + 1,
-            updatedAt: new Date().toISOString(),
+        : shouldNotifyLeader
+          ? createTaskDispatchMessage({
+            team,
+            senderSlotId: callerSlotId,
+            recipientSlotId: team.leaderSlotId,
+            taskId: task.id,
+            type: taskMessageType(input.status),
+            content: taskUpdateContent(task.title, input.status, input.result, input.error),
+          })
+          : undefined
+      await this.service.updateRuntimeTeam(
+        teamId,
+        current => ({
+          ...current,
+          tasks: {
+            ...current.tasks,
+            [input.taskId]: {
+              ...current.tasks[input.taskId]!,
+              status: input.status,
+              ...(input.result === undefined ? {} : { result: input.result }),
+              ...(input.error === undefined ? {} : { error: input.error }),
+              ...(input.ownerSlotId === undefined ? {} : { ownerSlotId: input.ownerSlotId }),
+              revision: current.tasks[input.taskId]!.revision + 1,
+              updatedAt: new Date().toISOString(),
+            },
           },
-        },
-        outbox: notification === undefined
-          ? current.outbox
-          : { ...current.outbox, [notification.id]: notification },
-      }),
-      'team.task_updated',
-      `Task ${task.title} entered ${input.status}`,
-    )
-    if (input.status === 'completed' || input.status === 'failed' || input.status === 'cancelled') {
-      await this.releaseDependents(teamId, input.taskId)
-    }
-    if (notification === undefined) return { taskId: input.taskId, status: input.status }
-    const delivered = await this.port.deliverMessage(teamId, notification.id)
-    return {
-      taskId: input.taskId,
-      status: input.status,
-      deliveryState: delivered ? 'delivered' : 'queued',
-    }
+          outbox: notification === undefined
+            ? current.outbox
+            : { ...current.outbox, [notification.id]: notification },
+        }),
+        'team.task_updated',
+        `Task ${task.title} entered ${input.status}`,
+      )
+      if (input.status === 'completed') {
+        await this.releaseDependents(teamId, input.taskId)
+      } else if (input.status === 'failed' || input.status === 'cancelled') {
+        if (disputeActive) await this.withdrawDispute(teamId, dispute)
+        await this.cancelDependents(teamId, input.taskId)
+      }
+      if (notification === undefined) return { taskId: input.taskId, status: input.status }
+      const delivered = await this.port.deliverMessage(teamId, notification.id)
+      return {
+        taskId: input.taskId,
+        status: input.status,
+        deliveryState: delivered ? 'delivered' : 'queued',
+      }
+    })
   }
 
   /** Approve or reject a task that was created behind a review gate. */
@@ -230,13 +324,49 @@ export class TeamCommandHandler {
     taskId: string,
     decision: 'approve' | 'reject',
   ): Promise<TaskCommandResult> {
-    const team = this.service.getTeam(teamId)
-    const task = team.tasks[taskId]
-    if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${taskId}'`)
-    if (task.approval !== 'pending') {
-      throw new HiveError('INTERACTION_NOT_PENDING', 'This task is not waiting for approval')
-    }
-    if (decision === 'reject') {
+    return this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      const task = team.tasks[taskId]
+      if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${taskId}'`)
+      if (task.approval !== 'pending') {
+        throw new HiveError('INTERACTION_NOT_PENDING', 'This task is not waiting for approval')
+      }
+      if (decision === 'reject') {
+        await this.service.updateRuntimeTeam(
+          teamId,
+          current => ({
+            ...current,
+            tasks: {
+              ...current.tasks,
+              [taskId]: {
+                ...current.tasks[taskId]!,
+                status: 'cancelled',
+                approval: 'rejected',
+                revision: current.tasks[taskId]!.revision + 1,
+                updatedAt: new Date().toISOString(),
+              },
+            },
+          }),
+          'team.task_rejected',
+          `Task ${task.title} rejected`,
+        )
+        await this.cancelDependents(teamId, taskId)
+        return { taskId, status: 'cancelled', awaitingApproval: false }
+      }
+
+      const owner = task.ownerSlotId === undefined ? undefined : team.members[task.ownerSlotId]
+      const blockedBy = blockingDependencies(team.tasks, task.dependencyIds)
+      const runnable = blockedBy.length === 0 && owner !== undefined && owner.id !== team.leaderSlotId
+      const assignment = runnable
+        ? createTaskDispatchMessage({
+          team,
+          senderSlotId: team.leaderSlotId,
+          recipientSlotId: owner.id,
+          taskId,
+          type: 'instruction',
+          content: assignmentContent(task.title, task.description, task.fileScopes),
+        })
+        : undefined
       await this.service.updateRuntimeTeam(
         teamId,
         current => ({
@@ -245,61 +375,34 @@ export class TeamCommandHandler {
             ...current.tasks,
             [taskId]: {
               ...current.tasks[taskId]!,
-              status: 'cancelled',
-              approval: 'rejected',
+              approval: 'approved',
+              status: blockedBy.length > 0 ? 'blocked' : owner === undefined ? 'pending' : 'assigned',
               revision: current.tasks[taskId]!.revision + 1,
               updatedAt: new Date().toISOString(),
             },
           },
+          outbox: assignment === undefined
+            ? current.outbox
+            : { ...current.outbox, [assignment.id]: assignment },
         }),
-        'team.task_rejected',
-        `Task ${task.title} rejected`,
+        'team.task_approved',
+        `Task ${task.title} approved`,
       )
-      return { taskId, status: 'cancelled', awaitingApproval: false }
-    }
-
-    const owner = task.ownerSlotId === undefined ? undefined : team.members[task.ownerSlotId]
-    const blockedBy = blockingDependencies(team.tasks, task.dependencyIds)
-    const runnable = blockedBy.length === 0 && owner !== undefined && owner.id !== team.leaderSlotId
-    const assignment = runnable
-      ? createTaskDispatchMessage({
-        team,
-        senderSlotId: team.leaderSlotId,
-        recipientSlotId: owner.id,
+      if (assignment === undefined) {
+        return {
+          taskId,
+          status: blockedBy.length > 0 ? 'blocked' : owner === undefined ? 'pending' : 'assigned',
+          awaitingApproval: false,
+        }
+      }
+      const delivered = await this.port.deliverMessage(teamId, assignment.id)
+      return {
         taskId,
-        type: 'instruction',
-        content: assignmentContent(task.title, task.description, task.fileScopes),
-      })
-      : undefined
-    await this.service.updateRuntimeTeam(
-      teamId,
-      current => ({
-        ...current,
-        tasks: {
-          ...current.tasks,
-          [taskId]: {
-            ...current.tasks[taskId]!,
-            approval: 'approved',
-            status: blockedBy.length > 0 ? 'blocked' : owner === undefined ? 'pending' : 'assigned',
-            revision: current.tasks[taskId]!.revision + 1,
-            updatedAt: new Date().toISOString(),
-          },
-        },
-        outbox: assignment === undefined
-          ? current.outbox
-          : { ...current.outbox, [assignment.id]: assignment },
-      }),
-      'team.task_approved',
-      `Task ${task.title} approved`,
-    )
-    if (assignment === undefined) return { taskId, status: 'assigned', awaitingApproval: false }
-    const delivered = await this.port.deliverMessage(teamId, assignment.id)
-    return {
-      taskId,
-      status: 'assigned',
-      awaitingApproval: false,
-      deliveryState: delivered ? 'delivered' : 'queued',
-    }
+        status: 'assigned',
+        awaitingApproval: false,
+        deliveryState: delivered ? 'delivered' : 'queued',
+      }
+    })
   }
 
   /**
@@ -311,7 +414,7 @@ export class TeamCommandHandler {
     const candidates = Object.values(team.tasks).filter(task =>
       task.dependencyIds.includes(completedTaskId)
       && task.status === 'blocked'
-      && task.requiresApproval !== true
+      && (task.requiresApproval !== true || task.approval === 'approved')
       && task.ownerSlotId !== undefined
       && task.ownerSlotId !== team.leaderSlotId
       && blockingDependencies(team.tasks, task.dependencyIds).length === 0)
@@ -345,6 +448,826 @@ export class TeamCommandHandler {
         `Task ${task.title} released after dependencies completed`,
       )
       await this.port.deliverMessage(teamId, assignment.id)
+    }
+  }
+
+  /**
+   * A failed or cancelled dependency cannot be satisfied, so every task that
+   * waited for it is cancelled explicitly instead of hanging in blocked.
+   */
+  private async cancelDependents(teamId: string, failedTaskId: string): Promise<void> {
+    const team = this.service.getTeam(teamId)
+    const failed = team.tasks[failedTaskId]
+    if (failed === undefined) return
+    const affected = new Map<string, TeamTask>()
+    const frontier = [failedTaskId]
+    while (frontier.length > 0) {
+      const currentId = frontier.shift()!
+      for (const candidate of Object.values(team.tasks)) {
+        if (candidate.id === failedTaskId) continue
+        if (!candidate.dependencyIds.includes(currentId)) continue
+        if (affected.has(candidate.id)) continue
+        if (candidate.status === 'completed' || candidate.status === 'cancelled' || candidate.status === 'failed') continue
+        affected.set(candidate.id, candidate)
+        frontier.push(candidate.id)
+      }
+    }
+    if (affected.size === 0) return
+
+    const notifications: TeamMessage[] = []
+    const reason = `Dependency "${failed.title}" ${failed.status}`
+    const tasks = { ...team.tasks }
+    for (const candidate of affected.values()) {
+      tasks[candidate.id] = {
+        ...candidate,
+        status: 'cancelled',
+        error: reason,
+        revision: candidate.revision + 1,
+        updatedAt: new Date().toISOString(),
+      }
+      const recipient = candidate.ownerSlotId === undefined
+        ? team.leaderSlotId
+        : candidate.ownerSlotId
+      notifications.push(createTaskDispatchMessage({
+        team,
+        senderSlotId: team.leaderSlotId,
+        recipientSlotId: recipient,
+        taskId: candidate.id,
+        type: 'warning',
+        content: `Task "${candidate.title}" was cancelled because ${reason}.`,
+      }))
+    }
+    await this.service.updateRuntimeTeam(
+      teamId,
+      current => ({
+        ...current,
+        tasks,
+        outbox: {
+          ...current.outbox,
+          ...Object.fromEntries(notifications.map(message => [message.id, message])),
+        },
+      }),
+      'team.task_dependency_failed',
+      `Cancelled ${affected.size} dependent task(s) after ${failed.title} ${failed.status}`,
+    )
+    for (const notification of notifications) {
+      await this.port.deliverMessage(teamId, notification.id)
+    }
+  }
+
+  /**
+   * Sessions may be recreated (detach, app restart, recovery). Tasks that were
+   * already assigned are no longer in the outbox, so wake their owners again.
+   */
+  async resumeOpenTasks(teamId: string): Promise<void> {
+    await this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      const pending = Object.values(team.tasks).filter(task =>
+        (task.status === 'assigned' || task.status === 'running')
+        && task.ownerSlotId !== undefined
+        && task.ownerSlotId !== team.leaderSlotId
+        && team.members[task.ownerSlotId] !== undefined
+        && !Object.values(team.outbox).some(message => message.relatedTaskId === task.id))
+      for (const task of pending) {
+        const owner = team.members[task.ownerSlotId!]!
+        const message = createTaskDispatchMessage({
+          team,
+          senderSlotId: team.leaderSlotId,
+          recipientSlotId: owner.id,
+          taskId: task.id,
+          type: 'instruction',
+          content: [
+            `Resume this team task after a session restart: ${task.title}`,
+            task.description.length === 0 ? undefined : `Description: ${task.description}`,
+            'Read the task board, continue the work, and report with team_update_task.',
+          ].filter((line): line is string => line !== undefined).join('\n'),
+        })
+        await this.service.updateRuntimeTeam(
+          teamId,
+          current => ({
+            ...current,
+            outbox: { ...current.outbox, [message.id]: message },
+          }),
+          'team.task_resumed',
+          `Task ${task.title} resumed after a session restart`,
+        )
+        await this.port.deliverMessage(teamId, message.id)
+      }
+    })
+  }
+
+
+  private disputeForTask(team: { disputes: Record<string, TeamDispute> }, task: TeamTask): TeamDispute | undefined {
+    return task.disputeId === undefined
+      ? Object.values(team.disputes).find(dispute => dispute.taskId === task.id)
+      : team.disputes[task.disputeId]
+  }
+
+  private requireDispute(team: TeamAggregate, task: TeamTask): TeamDispute {
+    const dispute = this.disputeForTask(team, task)
+    if (dispute === undefined) {
+      throw new HiveError('INVALID_REQUEST', 'This task is not part of a dispute')
+    }
+    return dispute
+  }
+
+  /**
+   * A reviewed result opens one bounded dispute: independent critics, one
+   * rebuttal round, then a judge verdict or an escalation to the user.
+   */
+  private async openDispute(
+    teamId: string,
+    team: TeamAggregate,
+    task: TeamTask,
+    result?: string,
+  ): Promise<TaskCommandResult> {
+    const authorSlotId = task.ownerSlotId ?? task.createdBySlotId ?? team.leaderSlotId
+    const judge = this.selectJudge(team, authorSlotId)
+    const criticSlotIds = Object.values(team.members)
+      .filter(member => member.role === 'member'
+        && member.id !== authorSlotId
+        && member.id !== judge)
+      .map(member => member.id)
+    const now = new Date().toISOString()
+    const base: TeamDispute = {
+      id: randomUUID(),
+      taskId: task.id,
+      status: 'open',
+      round: 1,
+      maxRounds: 2,
+      authorSlotId,
+      criticSlotIds,
+      ...(judge === undefined ? {} : { judgeSlotId: judge }),
+      claims: [],
+      submittedCriticIds: [],
+      transcript: [],
+      roundDeadlineAt: new Date(Date.now() + DISPUTE_ROUND_MS).toISOString(),
+      createdAt: now,
+      updatedAt: now,
+    }
+    if (judge === undefined || criticSlotIds.length === 0) {
+      const reason = judge === undefined
+        ? 'No independent judge is available for this task'
+        : 'No independent critic is available for this task'
+      const escalated: TeamDispute = {
+        ...base,
+        status: 'escalated',
+        escalationReason: reason,
+        updatedAt: now,
+      }
+      const message = createTaskDispatchMessage({
+        team,
+        senderSlotId: team.leaderSlotId,
+        recipientSlotId: team.leaderSlotId,
+        taskId: task.id,
+        type: 'question',
+        content: `Dispute for "${task.title}" needs a user decision: ${reason}. Ask the user how to proceed.`,
+      })
+      await this.saveDispute(
+        teamId,
+        task,
+        escalated,
+        'blocked',
+        [message],
+        'team.dispute_escalated',
+        `Dispute for ${task.title} escalated`,
+        { error: reason, ...(result === undefined ? {} : { result }) },
+      )
+      return { taskId: task.id, status: 'blocked', blockedBy: [] }
+    }
+    const dispute: TeamDispute = {
+      ...base,
+      status: 'open',
+      updatedAt: now,
+    }
+    const messages = criticSlotIds.map(criticId => createTaskDispatchMessage({
+      team,
+      senderSlotId: team.leaderSlotId,
+      recipientSlotId: criticId,
+      taskId: task.id,
+      type: 'challenge',
+      content: challengeRequestContent(team, dispute, task, result),
+    }))
+    await this.saveDispute(
+      teamId,
+      task,
+      dispute,
+      'review',
+      messages,
+      'team.dispute_opened',
+      `Dispute opened for ${task.title}`,
+      { ...(result === undefined ? {} : { result }), error: undefined },
+    )
+    return { taskId: task.id, status: 'review' }
+  }
+
+  private async resubmitDispute(
+    teamId: string,
+    task: TeamTask,
+    dispute: TeamDispute,
+    result?: string,
+  ): Promise<TaskCommandResult> {
+    const team = this.service.getTeam(teamId)
+    if (dispute.judgeSlotId === undefined) {
+      return this.escalateDispute(teamId, task, dispute, 'No judge is available for the next verdict')
+    }
+    const now = new Date().toISOString()
+    const base: TeamDispute = {
+      ...dispute,
+      updatedAt: now,
+      transcript: [...dispute.transcript],
+      ...(result === undefined ? {} : {}),
+    }
+    if (dispute.round >= dispute.maxRounds) {
+      const judge = team.members[dispute.judgeSlotId]
+      if (judge === undefined) {
+        return this.escalateDispute(teamId, task, dispute, 'The appointed judge left the team')
+      }
+      const next: TeamDispute = { ...base, status: 'rebutted' }
+      const message = createTaskDispatchMessage({
+        team,
+        senderSlotId: team.leaderSlotId,
+        recipientSlotId: judge.id,
+        taskId: task.id,
+        type: 'rebuttal',
+        content: judgeRequestContent(team, next, task),
+      })
+      await this.saveDispute(
+        teamId,
+        task,
+        next,
+        'review',
+        [message],
+        'team.dispute_final_round',
+        `Dispute for ${task.title} awaits the final verdict`,
+        { ...(result === undefined ? {} : { result }) },
+      )
+      return { taskId: task.id, status: 'review' }
+    }
+    const next: TeamDispute = {
+      ...base,
+      round: dispute.round + 1,
+      status: 'open',
+      submittedCriticIds: [],
+      roundDeadlineAt: new Date(Date.now() + DISPUTE_ROUND_MS).toISOString(),
+    }
+    const messages = next.criticSlotIds.map(criticId => createTaskDispatchMessage({
+      team,
+      senderSlotId: team.leaderSlotId,
+      recipientSlotId: criticId,
+      taskId: task.id,
+      type: 'challenge',
+      content: challengeRequestContent(team, next, task, result),
+    }))
+    await this.saveDispute(
+      teamId,
+      task,
+      next,
+      'review',
+      messages,
+      'team.dispute_reopened',
+      `Dispute for ${task.title} entered round ${next.round}`,
+      { ...(result === undefined ? {} : { result }) },
+    )
+    return { taskId: task.id, status: 'review' }
+  }
+
+  private async withdrawDispute(teamId: string, dispute: TeamDispute): Promise<void> {
+    if (!ACTIVE_DISPUTE_STATUSES.has(dispute.status)) return
+    const now = new Date().toISOString()
+    await this.service.updateRuntimeTeam(
+      teamId,
+      current => ({
+        ...current,
+        disputes: {
+          ...current.disputes,
+          [dispute.id]: { ...dispute, status: 'withdrawn', updatedAt: now },
+        },
+      }),
+      'team.dispute_withdrawn',
+      'Task cancellation withdrew its dispute',
+    )
+  }
+
+  async challengeTask(
+    teamId: string,
+    callerSlotId: string,
+    input: DisputeChallengeInput,
+  ): Promise<{ disputeId: string; status: TeamDispute['status']; round: number }> {
+    return this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      const task = team.tasks[input.taskId]
+      if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${input.taskId}'`)
+      const dispute = this.requireDispute(team, task)
+      if (dispute.status !== 'open' && dispute.status !== 'challenged') {
+        throw new HiveError('INVALID_REQUEST', 'This dispute is not accepting challenges')
+      }
+      if (!dispute.criticSlotIds.includes(callerSlotId)) {
+        throw new HiveError('INVALID_REQUEST', 'Only an appointed critic may challenge this task')
+      }
+      if (dispute.submittedCriticIds.includes(callerSlotId)) {
+        throw new HiveError('INVALID_REQUEST', 'You already challenged this round')
+      }
+      const findings = this.readFindings(input)
+      const claims = findings.map(finding => ({
+        id: randomUUID(),
+        criticSlotId: callerSlotId,
+        round: dispute.round,
+        claim: finding.claim,
+        severity: finding.severity,
+        evidence: finding.evidence,
+        why: finding.why,
+        check: finding.check,
+      }))
+      const submittedCriticIds = [...dispute.submittedCriticIds, callerSlotId]
+      const allSubmitted = dispute.criticSlotIds.every(id => submittedCriticIds.includes(id))
+      const roundClaims = [
+        ...dispute.claims.filter(claim => claim.round === dispute.round),
+        ...claims,
+      ]
+      let next: TeamDispute = {
+        ...dispute,
+        claims: [...dispute.claims, ...claims],
+        submittedCriticIds,
+        updatedAt: new Date().toISOString(),
+      }
+      const messages: TeamMessage[] = []
+      if (allSubmitted) {
+        if (roundClaims.length === 0) {
+          next = { ...next, status: 'rebutted' }
+          if (next.judgeSlotId === undefined) {
+            return await this.escalateAndReport(teamId, task, next, 'No judge is available after a no-findings review')
+          }
+          const judge = team.members[next.judgeSlotId]
+          if (judge === undefined) {
+            return await this.escalateAndReport(teamId, task, next, 'The appointed judge left the team')
+          }
+          messages.push(createTaskDispatchMessage({
+            team,
+            senderSlotId: team.leaderSlotId,
+            recipientSlotId: judge.id,
+            taskId: task.id,
+            type: 'rebuttal',
+            content: judgeRequestContent(team, next, task),
+          }))
+        } else {
+          next = { ...next, status: 'challenged' }
+          const author = team.members[next.authorSlotId]
+          if (author === undefined) {
+            return await this.escalateAndReport(teamId, task, next, 'The task author left the team')
+          }
+          messages.push(createTaskDispatchMessage({
+            team,
+            senderSlotId: team.leaderSlotId,
+            recipientSlotId: author.id,
+            taskId: task.id,
+            type: 'challenge',
+            content: authorPackageContent(team, next, task),
+          }))
+        }
+      }
+      await this.saveDispute(
+        teamId,
+        task,
+        next,
+        task.status,
+        messages,
+        'team.dispute_challenged',
+        `Dispute for ${task.title} received a challenge in round ${dispute.round}`,
+      )
+      return { disputeId: next.id, status: next.status, round: next.round }
+    })
+  }
+
+  async rebutTask(
+    teamId: string,
+    callerSlotId: string,
+    input: DisputeRebutInput,
+  ): Promise<{ disputeId: string; status: TeamDispute['status']; round: number }> {
+    return this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      const task = team.tasks[input.taskId]
+      if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${input.taskId}'`)
+      const dispute = this.requireDispute(team, task)
+      if (dispute.status !== 'challenged') {
+        throw new HiveError('INVALID_REQUEST', 'This dispute is not waiting for a rebuttal')
+      }
+      if (callerSlotId !== dispute.authorSlotId) {
+        throw new HiveError('INVALID_REQUEST', 'Only the task author may rebut findings')
+      }
+      const roundClaims = dispute.claims.filter(claim => claim.round === dispute.round)
+      const required = roundClaims.filter(claim => claim.severity !== 'nit')
+      const responses = input.responses ?? []
+      const seen = new Set<string>()
+      for (const response of responses) {
+        if (!required.some(claim => claim.id === response.findingId)) {
+          throw new HiveError('INVALID_REQUEST', `Finding '${response.findingId}' does not need an answer`)
+        }
+        if (seen.has(response.findingId)) {
+          throw new HiveError('INVALID_REQUEST', `Finding '${response.findingId}' was answered twice`)
+        }
+        seen.add(response.findingId)
+        if (response.decision === 'rebut' && (response.evidence ?? '').trim().length === 0) {
+          throw new HiveError(
+            'INVALID_REQUEST',
+            `A rebuttal for finding '${response.findingId}' needs a new fact: file, test, constraint or quote`,
+          )
+        }
+      }
+      const missing = required.filter(claim => !seen.has(claim.id))
+      if (missing.length > 0) {
+        throw new HiveError(
+          'INVALID_REQUEST',
+          `Answer every block and change finding: missing ${missing.map(claim => claim.id).join(', ')}`,
+        )
+      }
+      const now = new Date().toISOString()
+      const claims = dispute.claims.map(claim => {
+        const response = responses.find(item => item.findingId === claim.id)
+        return response === undefined
+          ? claim
+          : {
+            ...claim,
+            decision: response.decision,
+            ...(response.note === undefined ? {} : { decisionNote: response.note }),
+            ...(response.evidence === undefined ? {} : { decisionEvidence: response.evidence }),
+            decidedAt: now,
+          }
+      })
+      const amended = responses.some(response => response.decision === 'accept' || response.decision === 'amend')
+      const next: TeamDispute = {
+        ...dispute,
+        claims,
+        status: 'rebutted',
+        updatedAt: now,
+      }
+      if (amended) {
+        await this.saveDispute(
+          teamId,
+          task,
+          next,
+          'assigned',
+          [],
+          'team.dispute_amended',
+          `Author accepted findings for ${task.title} and resumes work`,
+          { error: undefined },
+        )
+        return { disputeId: next.id, status: next.status, round: next.round }
+      }
+      const unresolvedBlock = claims.some(claim =>
+        claim.severity === 'block'
+        && claim.decision !== 'accept'
+        && claim.decision !== 'amend')
+      if (dispute.round >= dispute.maxRounds && unresolvedBlock) {
+        return await this.escalateAndReport(
+          teamId,
+          task,
+          next,
+          'The second round ended with an unresolved block finding',
+        )
+      }
+      if (next.judgeSlotId === undefined) {
+        return await this.escalateAndReport(teamId, task, next, 'No judge is available for the verdict')
+      }
+      const judge = team.members[next.judgeSlotId]
+      if (judge === undefined) {
+        return await this.escalateAndReport(teamId, task, next, 'The appointed judge left the team')
+      }
+      const message = createTaskDispatchMessage({
+        team,
+        senderSlotId: team.leaderSlotId,
+        recipientSlotId: judge.id,
+        taskId: task.id,
+        type: 'rebuttal',
+        content: judgeRequestContent(team, next, task),
+      })
+      await this.saveDispute(
+        teamId,
+        task,
+        next,
+        'review',
+        [message],
+        'team.dispute_rebutted',
+        `Author rebutted findings for ${task.title}`,
+      )
+      return { disputeId: next.id, status: next.status, round: next.round }
+    })
+  }
+
+  async verdictTask(
+    teamId: string,
+    callerSlotId: string,
+    input: DisputeVerdictInput,
+  ): Promise<{ disputeId: string; status: TeamDispute['status']; taskStatus: TeamTask['status'] }> {
+    return this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      const task = team.tasks[input.taskId]
+      if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${input.taskId}'`)
+      const dispute = this.requireDispute(team, task)
+      if (dispute.status !== 'rebutted') {
+        throw new HiveError('INVALID_REQUEST', 'This dispute is not waiting for a verdict')
+      }
+      if (dispute.judgeSlotId === undefined) {
+        throw new HiveError('INVALID_REQUEST', 'This dispute has no judge')
+      }
+      if (callerSlotId !== dispute.judgeSlotId) {
+        throw new HiveError('INVALID_REQUEST', 'Only the appointed judge may decide this dispute')
+      }
+      if (callerSlotId === dispute.authorSlotId) {
+        throw new HiveError('INVALID_REQUEST', 'The author cannot judge its own work')
+      }
+      const blocks = dispute.claims.filter(claim =>
+        claim.round === dispute.round && claim.severity === 'block')
+      const findings = input.findings ?? []
+      const seen = new Set<string>()
+      for (const finding of findings) {
+        if (!blocks.some(claim => claim.id === finding.findingId)) {
+          throw new HiveError('INVALID_REQUEST', `Finding '${finding.findingId}' is not an open block finding`)
+        }
+        if (seen.has(finding.findingId)) {
+          throw new HiveError('INVALID_REQUEST', `Finding '${finding.findingId}' was decided twice`)
+        }
+        seen.add(finding.findingId)
+      }
+      const missing = blocks.filter(claim => !seen.has(claim.id))
+      if (missing.length > 0) {
+        throw new HiveError(
+          'INVALID_REQUEST',
+          `Decide every open block finding: missing ${missing.map(claim => claim.id).join(', ')}`,
+        )
+      }
+      if (input.outcome === 'accept-with-changes' && findings.some(finding => !finding.accepted)) {
+        throw new HiveError(
+          'INVALID_REQUEST',
+          'Accept-with-changes needs every block finding marked accepted by the author',
+        )
+      }
+      const note = input.note.trim()
+      if (note.length === 0) {
+        throw new HiveError('INVALID_REQUEST', 'A verdict needs a short reason')
+      }
+      const now = new Date().toISOString()
+      const next: TeamDispute = {
+        ...dispute,
+        status: 'verdict',
+        updatedAt: now,
+        verdict: {
+          outcome: input.outcome,
+          note,
+          findings: findings.map(finding => ({ findingId: finding.findingId, accepted: finding.accepted })),
+          bySlotId: callerSlotId,
+          at: now,
+        },
+      }
+      const taskStatus: TeamTask['status'] = input.outcome === 'accept' ? 'completed' : 'assigned'
+      const author = team.members[next.authorSlotId]
+      const messages = author === undefined ? [] : [createTaskDispatchMessage({
+        team,
+        senderSlotId: callerSlotId,
+        recipientSlotId: author.id,
+        taskId: task.id,
+        type: 'verdict',
+        content: `Verdict for "${task.title}": ${input.outcome}\n${note}`,
+      })]
+      await this.saveDispute(
+        teamId,
+        task,
+        next,
+        taskStatus,
+        messages,
+        'team.dispute_verdict',
+        `Dispute for ${task.title} reached a verdict: ${input.outcome}`,
+        input.outcome === 'accept'
+          ? { error: undefined }
+          : { error: `Verdict: ${input.outcome}. ${note}` },
+      )
+      if (input.outcome === 'accept') await this.releaseDependents(teamId, task.id)
+      return { disputeId: next.id, status: next.status, taskStatus }
+    })
+  }
+
+  private async escalateDispute(
+    teamId: string,
+    task: TeamTask,
+    dispute: TeamDispute,
+    reason: string,
+  ): Promise<TaskCommandResult> {
+    const team = this.service.getTeam(teamId)
+    const now = new Date().toISOString()
+    const next: TeamDispute = {
+      ...dispute,
+      status: 'escalated',
+      escalationReason: reason,
+      updatedAt: now,
+    }
+    const message = createTaskDispatchMessage({
+      team,
+      senderSlotId: team.leaderSlotId,
+      recipientSlotId: team.leaderSlotId,
+      taskId: task.id,
+      type: 'question',
+      content: `Dispute for "${task.title}" escalated to the user: ${reason}. Ask the user for a decision.`,
+    })
+    await this.saveDispute(
+      teamId,
+      task,
+      next,
+      'blocked',
+      [message],
+      'team.dispute_escalated',
+      `Dispute for ${task.title} escalated`,
+      { error: reason },
+    )
+    return { taskId: task.id, status: 'blocked' }
+  }
+
+  private async escalateAndReport(
+    teamId: string,
+    task: TeamTask,
+    dispute: TeamDispute,
+    reason: string,
+  ): Promise<{ disputeId: string; status: TeamDispute['status']; round: number }> {
+    await this.escalateDispute(teamId, task, dispute, reason)
+    return { disputeId: dispute.id, status: 'escalated', round: dispute.round }
+  }
+
+  private async saveDispute(
+    teamId: string,
+    task: TeamTask,
+    dispute: TeamDispute,
+    taskStatus: TeamTask['status'],
+    messages: readonly TeamMessage[],
+    activity: string,
+    summary: string,
+    extraTask: Partial<TeamTask> = {},
+  ): Promise<void> {
+    const now = dispute.updatedAt
+    const nextTask: TeamTask = {
+      ...task,
+      ...extraTask,
+      status: taskStatus,
+      disputeId: dispute.id,
+      revision: task.revision + 1,
+      updatedAt: now,
+    }
+    await this.service.updateRuntimeTeam(
+      teamId,
+      current => ({
+        ...current,
+        tasks: { ...current.tasks, [task.id]: nextTask },
+        disputes: { ...current.disputes, [dispute.id]: dispute },
+        outbox: {
+          ...current.outbox,
+          ...Object.fromEntries(messages.map(message => [message.id, message])),
+        },
+      }),
+      activity,
+      summary,
+    )
+    for (const message of messages) {
+      await this.port.deliverMessage(teamId, message.id)
+    }
+  }
+
+  private readFindings(input: DisputeChallengeInput): Array<{
+    claim: string
+    severity: 'block' | 'change' | 'nit'
+    evidence: string
+    why: string
+    check: string
+  }> {
+    const findings = input.findings ?? []
+    if (input.noFindings === true) {
+      if (findings.length > 0) {
+        throw new HiveError('INVALID_REQUEST', 'A no-findings review cannot include findings')
+      }
+      if ((input.checked ?? []).filter(item => item.trim().length > 0).length === 0) {
+        throw new HiveError('INVALID_REQUEST', 'A no-findings review must list what you checked')
+      }
+      return []
+    }
+    if (findings.length === 0) {
+      throw new HiveError('INVALID_REQUEST', 'Add at least one finding, or declare no-findings with checked items')
+    }
+    return findings.map(finding => {
+      if (finding.severity !== 'block' && finding.severity !== 'change' && finding.severity !== 'nit') {
+        throw new HiveError('INVALID_REQUEST', 'Every finding needs severity block, change or nit')
+      }
+      for (const [label, value] of Object.entries({
+        claim: finding.claim,
+        evidence: finding.evidence,
+        why: finding.why,
+        check: finding.check,
+      })) {
+        if ((value ?? '').trim().length === 0) {
+          throw new HiveError('INVALID_REQUEST', `Every finding needs ${label}`)
+        }
+      }
+      return {
+        claim: finding.claim.trim(),
+        severity: finding.severity,
+        evidence: finding.evidence.trim(),
+        why: finding.why.trim(),
+        check: finding.check.trim(),
+      }
+    })
+  }
+
+  private selectJudge(team: TeamAggregate, authorSlotId: string): string | undefined {
+    if (authorSlotId !== team.leaderSlotId) return team.leaderSlotId
+    const reviewers = Object.values(team.members).filter(member =>
+      member.id !== authorSlotId
+      && member.role === 'member'
+      && /review/i.test(`${member.displayName} ${member.assistantSnapshot.instructions}`))
+    return (reviewers[0] ?? Object.values(team.members).find(member =>
+      member.id !== authorSlotId && member.role === 'member'))?.id
+  }
+
+
+  /**
+   * A round that misses its deadline is closed with the challenges it has, so a
+   * silent critic cannot park the author forever.
+   */
+  async flushDisputeDeadlines(now = Date.now()): Promise<void> {
+    for (const team of this.service.listTeams().items) {
+      const due = Object.values(team.disputes).filter(dispute =>
+        dispute.status === 'open'
+        && dispute.roundDeadlineAt !== undefined
+        && Date.parse(dispute.roundDeadlineAt) <= now)
+      for (const dispute of due) {
+        await this.serialize(team.id, async () => {
+          const current = this.service.getTeam(team.id)
+          const task = current.tasks[dispute.taskId]
+          const latest = current.disputes[dispute.id]
+          if (task === undefined || latest === undefined) return
+          if (latest.status !== 'open') return
+          if (latest.roundDeadlineAt === undefined || Date.parse(latest.roundDeadlineAt) > now) return
+          const roundClaims = latest.claims.filter(claim => claim.round === latest.round)
+          if (latest.submittedCriticIds.length === 0) {
+            await this.escalateDispute(
+              team.id,
+              task,
+              latest,
+              `No critic answered round ${latest.round} before the deadline`,
+            )
+            return
+          }
+          const updatedAt = new Date().toISOString()
+          if (roundClaims.length === 0) {
+            const next: TeamDispute = { ...latest, status: 'rebutted', updatedAt }
+            if (next.judgeSlotId === undefined) {
+              await this.escalateDispute(team.id, task, next, 'No judge is available after a no-findings review')
+              return
+            }
+            const judge = current.members[next.judgeSlotId]
+            if (judge === undefined) {
+              await this.escalateDispute(team.id, task, next, 'The appointed judge left the team')
+              return
+            }
+            const message = createTaskDispatchMessage({
+              team: current,
+              senderSlotId: current.leaderSlotId,
+              recipientSlotId: judge.id,
+              taskId: task.id,
+              type: 'rebuttal',
+              content: judgeRequestContent(current, next, task),
+            })
+            await this.saveDispute(
+              team.id,
+              task,
+              next,
+              task.status,
+              [message],
+              'team.dispute_round_timeout',
+              `Dispute for ${task.title} closed its round on the deadline`,
+            )
+            return
+          }
+          const next: TeamDispute = { ...latest, status: 'challenged', updatedAt }
+          const author = current.members[next.authorSlotId]
+          if (author === undefined) {
+            await this.escalateDispute(team.id, task, next, 'The task author left the team')
+            return
+          }
+          const message = createTaskDispatchMessage({
+            team: current,
+            senderSlotId: current.leaderSlotId,
+            recipientSlotId: author.id,
+            taskId: task.id,
+            type: 'challenge',
+            content: authorPackageContent(current, next, task),
+          })
+          await this.saveDispute(
+            team.id,
+            task,
+            next,
+            task.status,
+            [message],
+            'team.dispute_round_timeout',
+            `Dispute for ${task.title} closed its round on the deadline`,
+          )
+        })
+      }
     }
   }
 
@@ -408,4 +1331,69 @@ function requireShortText(value: string, label: string, maxLength: number): stri
 
 function uniqueStrings(values: readonly string[]): string[] {
   return [...new Set(values.map(value => value.trim()).filter(Boolean))]
+}
+
+
+function challengeRequestContent(
+  team: TeamAggregate,
+  dispute: TeamDispute,
+  task: TeamTask,
+  result?: string,
+): string {
+  const previous = dispute.claims.filter(claim => claim.round === dispute.round)
+  return [
+    `Round ${dispute.round}/${dispute.maxRounds} of an adversarial review for task "${task.title}".`,
+    `Author: ${team.members[dispute.authorSlotId]?.displayName ?? dispute.authorSlotId}.`,
+    result === undefined ? undefined : `Author result:\n${result}`,
+    task.description.length === 0 ? undefined : `Task description: ${task.description}`,
+    previous.length === 0 ? undefined : `Earlier findings in this round:\n${formatClaims(previous)}`,
+    'Challenge only this result with team_challenge. Describe the claim you attack, quote file or text evidence, say why it is wrong or risky, set severity block/change/nit, and name what to check.',
+    'If you found nothing, call team_challenge with noFindings=true and list exactly what you checked. Agreement without a new check is a role failure.',
+    'Do not edit the author files while the dispute is open.',
+  ].filter((line): line is string => line !== undefined).join('\n\n')
+}
+
+function authorPackageContent(
+  team: TeamAggregate,
+  dispute: TeamDispute,
+  task: TeamTask,
+): string {
+  const roundClaims = dispute.claims.filter(claim => claim.round === dispute.round)
+  return [
+    `Findings for task "${task.title}" (round ${dispute.round}/${dispute.maxRounds}).`,
+    formatClaims(roundClaims),
+    'Answer every block and change finding with team_rebut: exactly one decision per finding id.',
+    'accept or amend means you change the work and resubmit; rebut needs a new fact (file, test, constraint or quote).',
+    'Do not argue tone. Fix it or bring evidence.',
+  ].join('\n\n')
+}
+
+function judgeRequestContent(
+  team: TeamAggregate,
+  dispute: TeamDispute,
+  task: TeamTask,
+): string {
+  const roundClaims = dispute.claims.filter(claim => claim.round === dispute.round)
+  const author = team.members[dispute.authorSlotId]?.displayName ?? dispute.authorSlotId
+  return [
+    `Judge the dispute for task "${task.title}" (round ${dispute.round}/${dispute.maxRounds}).`,
+    `Author: ${author}.`,
+    formatClaims(roundClaims),
+    'Use team_verdict with accept, accept-with-changes or reject. Decide every open block finding by id.',
+    'Do not average positions and do not accept a side without evidence. If evidence is missing, escalate instead of guessing.',
+  ].join('\n\n')
+}
+
+function formatClaims(claims: TeamDispute['claims']): string {
+  if (claims.length === 0) return 'No findings were raised in this round.'
+  return claims.map(claim => [
+    `- finding ${claim.id} [${claim.severity}] by ${claim.criticSlotId}`,
+    `  claim: ${claim.claim}`,
+    `  evidence: ${claim.evidence}`,
+    `  why wrong or risky: ${claim.why}`,
+    `  check: ${claim.check}`,
+    claim.decision === undefined
+      ? undefined
+      : `  author decision: ${claim.decision}${claim.decisionNote === undefined ? '' : ` (${claim.decisionNote})`}`,
+  ].filter((line): line is string => line !== undefined).join('\n')).join('\n')
 }

@@ -57,6 +57,7 @@ export class TeamRuntime {
   private readonly disposeStreamListener: () => void
   private readonly streams = new AssistantStreamTracker()
   private readonly conversationPublishes = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly disputeTimer: ReturnType<typeof setInterval>
   private readonly publishedNodes = new Map<string, Map<string, string>>()
   private readonly messages: TeamMessageDispatcher
   private readonly commands: TeamCommandHandler
@@ -81,6 +82,11 @@ export class TeamRuntime {
       isWorkbenchVisible: () => this.service.isWorkbenchVisible,
       onChange: sessionId => { this.publishOwnedConversation(sessionId) },
     })
+    this.disputeTimer = setInterval(() => {
+      void this.commands.flushDisputeDeadlines()
+        .catch(error => { ctx.logger.warn('dsh-hive: dispute deadline flush failed', error) })
+    }, 30_000)
+    this.disputeTimer.unref?.()
     this.disposeStatusListener = ctx.on('agent/status', ({ agent, status }) => {
       const owned = this.owned.get(String(agent.id))
       if (owned === undefined) return
@@ -693,6 +699,7 @@ export class TeamRuntime {
           await this.service.loadMemory(team.id)
           await this.ensureMembersOnline(team)
       await this.messages.recover(this.service.getTeam(team.id))
+          await this.commands.resumeOpenTasks(team.id)
           await this.service.updateRuntimeTeam(
             team.id,
             current => ({ ...current, state: 'active' }),
@@ -710,6 +717,7 @@ export class TeamRuntime {
   async dispose(): Promise<void> {
     if (this.closing) return
     this.closing = true
+    clearInterval(this.disputeTimer)
     this.disposeStatusListener()
     this.disposeConversationListener()
     this.disposeStreamListener()
@@ -797,6 +805,7 @@ export class TeamRuntime {
       await this.service.loadMemory(teamId)
       await this.ensureMembersOnline(this.service.getTeam(teamId))
       await this.messages.recover(this.service.getTeam(teamId))
+      await this.commands.resumeOpenTasks(teamId)
       return await this.service.updateRuntimeTeam(
         teamId,
         current => ({ ...current, state: 'active' }),
@@ -909,90 +918,98 @@ export class TeamRuntime {
           sendMessage: (recipientSlotId, content, type) => (
             this.commands.sendMemberMessage(team.id, member.id, recipientSlotId, content, type)
           ),
+          challenge: input => this.commands.challengeTask(team.id, member.id, input),
+          rebut: input => this.commands.rebutTask(team.id, member.id, input),
+          verdict: input => this.commands.verdictTask(team.id, member.id, input),
         })
         const selectedMcpServers = new Set(member.assistantSnapshot.mcpServers)
-        const mcpTools = agentCtx.tools.schemas(agent).flatMap(tool => {
-          const serverName = mcpServerFromToolName(tool.name)
-          return serverName === undefined ? [] : [{ name: tool.name, serverName }]
-        })
-        const availableMcpServers = new Set(mcpTools.map(tool => tool.serverName))
-        const missingMcpServers = [...selectedMcpServers]
-          .filter(serverName => !availableMcpServers.has(serverName))
-        if (missingMcpServers.length > 0) {
-          throw new HiveError(
-            'MCP_REFERENCE_INVALID',
-            `Member '${member.displayName}' cannot access selected MCP Server(s): ${missingMcpServers.join(', ')}`,
-            { memberId: member.id, missing: missingMcpServers },
-          )
-        }
-        const deniedMcpTools = mcpTools
-          .filter(tool => !selectedMcpServers.has(tool.serverName))
-          .map(tool => tool.name)
-        if (deniedMcpTools.length > 0) agentCtx.tools.restrict({ deny: deniedMcpTools })
-        agentCtx.tools.guard(execution => {
-          const serverName = mcpServerFromToolName(execution.name)
-          return serverName === undefined || selectedMcpServers.has(serverName)
-            ? undefined
-            : 'This MCP Server is not selected for the assistant.'
-        })
-        const selectedSkills = new Set(member.assistantSnapshot.skillAllowlist)
-        const skills = await this.ctx.skills.list({
-          cwd: team.workspacePath,
-          scope: agent,
-        })
-        const available = new Set(skills
-          .filter(skill => isModelInvocable(skill) || isUserInvocable(skill))
-          .map(skill => skill.name))
-        const missing = [...selectedSkills].filter(name => !available.has(name))
-        if (missing.length > 0) {
-          throw new HiveError(
-            'SKILL_REFERENCE_INVALID',
-            `Member '${member.displayName}' cannot access selected Skill(s): ${missing.join(', ')}`,
-            { memberId: member.id, missing },
-          )
-        }
-        if (selectedSkills.size > 0 && agentCtx.tools.get('skill', agent) === undefined) {
-          throw new HiveError(
-            'SKILL_REFERENCE_INVALID',
-            `Member '${member.displayName}' selected Skills, but its Agent Preset does not expose the skill loader`,
-            { memberId: member.id },
-          )
-        }
-        const skillSelectionProvider = `dsh-hive-selection-${member.id}`
-        await registerScopedSkillProvider(agentCtx, () => ({
-          name: skillSelectionProvider,
-          list: async options => {
-            const inherited = await this.listPresetSkills(
-              member.assistantSnapshot.agentPresetId,
-              options.cwd,
-              options.signal,
+        // Empty selections inherit the preset defaults instead of denying everything.
+        if (selectedMcpServers.size > 0) {
+          const mcpTools = agentCtx.tools.schemas(agent).flatMap(tool => {
+            const serverName = mcpServerFromToolName(tool.name)
+            return serverName === undefined ? [] : [{ name: tool.name, serverName }]
+          })
+          const availableMcpServers = new Set(mcpTools.map(tool => tool.serverName))
+          const missingMcpServers = [...selectedMcpServers]
+            .filter(serverName => !availableMcpServers.has(serverName))
+          if (missingMcpServers.length > 0) {
+            throw new HiveError(
+              'MCP_REFERENCE_INVALID',
+              `Member '${member.displayName}' cannot access selected MCP Server(s): ${missingMcpServers.join(', ')}`,
+              { memberId: member.id, missing: missingMcpServers },
             )
-            return inherited.filter(skill => !selectedSkills.has(skill.name)).map(skill => ({
-              name: skill.name,
-              description: skill.description,
+          }
+          const deniedMcpTools = mcpTools
+            .filter(tool => !selectedMcpServers.has(tool.serverName))
+            .map(tool => tool.name)
+          if (deniedMcpTools.length > 0) agentCtx.tools.restrict({ deny: deniedMcpTools })
+          agentCtx.tools.guard(execution => {
+            const serverName = mcpServerFromToolName(execution.name)
+            return serverName === undefined || selectedMcpServers.has(serverName)
+              ? undefined
+              : 'This MCP Server is not selected for the assistant.'
+          })
+        }
+        const selectedSkills = new Set(member.assistantSnapshot.skillAllowlist)
+        if (selectedSkills.size > 0) {
+          const skills = await this.ctx.skills.list({
+            cwd: team.workspacePath,
+            scope: agent,
+          })
+          const available = new Set(skills
+            .filter(skill => isModelInvocable(skill) || isUserInvocable(skill))
+            .map(skill => skill.name))
+          const missing = [...selectedSkills].filter(name => !available.has(name))
+          if (missing.length > 0) {
+            throw new HiveError(
+              'SKILL_REFERENCE_INVALID',
+              `Member '${member.displayName}' cannot access selected Skill(s): ${missing.join(', ')}`,
+              { memberId: member.id, missing },
+            )
+          }
+          if (agentCtx.tools.get('skill', agent) === undefined) {
+            throw new HiveError(
+              'SKILL_REFERENCE_INVALID',
+              `Member '${member.displayName}' selected Skills, but its Agent Preset does not expose the skill loader`,
+              { memberId: member.id },
+            )
+          }
+          const skillSelectionProvider = `dsh-hive-selection-${member.id}`
+          await registerScopedSkillProvider(agentCtx, () => ({
+            name: skillSelectionProvider,
+            list: async options => {
+              const inherited = await this.listPresetSkills(
+                member.assistantSnapshot.agentPresetId,
+                options.cwd,
+                options.signal,
+              )
+              return inherited.filter(skill => !selectedSkills.has(skill.name)).map(skill => ({
+                name: skill.name,
+                description: skill.description,
+                invocation: { modelInvocable: false, userInvocable: false },
+                source: 'runtime',
+                provider: skillSelectionProvider,
+                rank: 0,
+                locator: skill.name,
+              }))
+            },
+            get: async candidate => ({
+              name: candidate.name,
+              description: candidate.description,
               invocation: { modelInvocable: false, userInvocable: false },
               source: 'runtime',
               provider: skillSelectionProvider,
-              rank: 0,
-              locator: skill.name,
-            }))
-          },
-          get: async candidate => ({
-            name: candidate.name,
-            description: candidate.description,
-            invocation: { modelInvocable: false, userInvocable: false },
-            source: 'runtime',
-            provider: skillSelectionProvider,
-            content: '',
-          }),
-        }))
-        agentCtx.tools.guard(execution => {
-          if (execution.name !== 'skill') return undefined
-          const name = skillNameFromArguments(execution.arguments)
-          return name !== undefined && selectedSkills.has(name)
-            ? undefined
-            : 'This Skill is not selected for the assistant.'
-        })
+              content: '',
+            }),
+          }))
+          agentCtx.tools.guard(execution => {
+            if (execution.name !== 'skill') return undefined
+            const name = skillNameFromArguments(execution.arguments)
+            return name !== undefined && selectedSkills.has(name)
+              ? undefined
+              : 'This Skill is not selected for the assistant.'
+          })
+        }
         this.ctx.permissionPresets.set(
           agent.session,
           member.permissionPresetId,

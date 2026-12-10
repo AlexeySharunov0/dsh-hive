@@ -944,6 +944,9 @@ const TEAM_MESSAGE_TYPE_LABELS: Record<Extract<ConversationNode, { kind: 'team-m
   question: t('问题'),
   warning: t('警告'),
   system: t('系统'),
+  challenge: t('Challenge'),
+  rebuttal: t('Rebuttal'),
+  verdict: t('Verdict'),
 }
 
 function TeamMessageCard({ node }: { node: Extract<ConversationNode, { kind: 'team-message' }> }): JSX.Element {

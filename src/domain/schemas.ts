@@ -74,16 +74,63 @@ export const teamTaskSchema = z.object({
   id: nonEmpty,
   title: nonEmpty,
   description: z.string(),
-  status: z.enum(['pending', 'assigned', 'running', 'blocked', 'completed', 'failed', 'cancelled']),
+  status: z.enum(['pending', 'assigned', 'running', 'blocked', 'review', 'completed', 'failed', 'cancelled']),
   ownerSlotId: nonEmpty.optional(),
   createdBySlotId: nonEmpty.optional(),
   dependencyIds: z.array(nonEmpty),
   fileScopes: z.array(nonEmpty),
   requiresApproval: z.boolean().optional(),
   approval: z.enum(['pending', 'approved', 'rejected']).optional(),
+  disputeId: nonEmpty.optional(),
   result: z.string().optional(),
   error: z.string().optional(),
   revision: z.int().positive(),
+  createdAt: isoDate,
+  updatedAt: isoDate,
+}).strict()
+
+
+export const disputeClaimSchema = z.object({
+  id: nonEmpty,
+  criticSlotId: nonEmpty,
+  round: z.int().positive(),
+  claim: nonEmpty,
+  severity: z.enum(['block', 'change', 'nit']),
+  evidence: nonEmpty,
+  why: nonEmpty,
+  check: nonEmpty,
+  decision: z.enum(['accept', 'rebut', 'amend']).optional(),
+  decisionNote: z.string().optional(),
+  decisionEvidence: z.string().optional(),
+  decidedAt: isoDate.optional(),
+}).strict()
+
+export const disputeVerdictSchema = z.object({
+  outcome: z.enum(['accept', 'accept-with-changes', 'reject']),
+  note: z.string(),
+  findings: z.array(z.object({
+    findingId: nonEmpty,
+    accepted: z.boolean(),
+  }).strict()),
+  bySlotId: nonEmpty,
+  at: isoDate,
+}).strict()
+
+export const teamDisputeSchema = z.object({
+  id: nonEmpty,
+  taskId: nonEmpty,
+  status: z.enum(['open', 'challenged', 'rebutted', 'verdict', 'escalated', 'withdrawn']),
+  round: z.int().positive(),
+  maxRounds: z.int().positive(),
+  authorSlotId: nonEmpty,
+  criticSlotIds: z.array(nonEmpty),
+  judgeSlotId: nonEmpty.optional(),
+  claims: z.array(disputeClaimSchema),
+  submittedCriticIds: z.array(nonEmpty),
+  transcript: z.array(nonEmpty),
+  verdict: disputeVerdictSchema.optional(),
+  escalationReason: z.string().optional(),
+  roundDeadlineAt: isoDate.optional(),
   createdAt: isoDate,
   updatedAt: isoDate,
 }).strict()
@@ -100,7 +147,7 @@ export const teamMessageSchema = z.object({
     kind: z.enum(['leader', 'member', 'broadcast']),
     slotId: nonEmpty.optional(),
   }).strict(),
-  type: z.enum(['instruction', 'progress', 'result', 'question', 'warning', 'system']),
+  type: z.enum(['instruction', 'progress', 'result', 'question', 'warning', 'system', 'challenge', 'rebuttal', 'verdict']),
   content: z.string(),
   relatedTaskId: nonEmpty.optional(),
   deliveryState: z.enum(['queued', 'delivered', 'failed']),
@@ -125,6 +172,8 @@ export const teamAggregateSchema = z.object({
     'error',
   ]),
   directMemberChat: z.boolean(),
+  disputeProtocol: z.boolean().default(false),
+  disputes: z.record(z.string(), teamDisputeSchema).default({}),
   memoryEnabled: z.boolean().optional(),
   members: z.record(z.string(), teamMemberSlotSchema),
   retiredSessions: z.record(z.string(), retiredMemberSessionSchema),
@@ -175,6 +224,7 @@ export const createTeamDraftInputSchema = z.object({
   name: nonEmpty,
   workspaceId: nonEmpty,
   directMemberChat: z.boolean().optional(),
+  disputeProtocol: z.boolean().optional(),
   members: z.array(createTeamMemberInputSchema).min(1),
 }).strict()
 

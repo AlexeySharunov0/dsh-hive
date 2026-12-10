@@ -14,6 +14,7 @@ import type {
   teamMemberSlotSchema,
   teamMessageSchema,
   teamTaskSchema,
+  teamDisputeSchema,
   updateAssistantInputSchema,
 } from './schemas.js'
 
@@ -25,6 +26,7 @@ export type MemberRuntimeState = z.infer<typeof memberRuntimeStateSchema>
 export type TeamMemberSlot = z.infer<typeof teamMemberSlotSchema>
 export type RetiredMemberSession = z.infer<typeof retiredMemberSessionSchema>
 export type TeamTask = z.infer<typeof teamTaskSchema>
+export type TeamDispute = z.infer<typeof teamDisputeSchema>
 export type TeamAggregate = z.infer<typeof teamAggregateSchema>
 export type TeamMessage = z.infer<typeof teamMessageSchema>
 export type TeamActivity = z.infer<typeof teamActivitySchema>

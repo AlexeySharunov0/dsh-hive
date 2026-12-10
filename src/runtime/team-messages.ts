@@ -6,7 +6,7 @@ import { HiveError } from '../domain/errors.js'
 import type { TeamAggregate, TeamMessage } from '../domain/types.js'
 import { liveSessionEvents } from './session-log.js'
 
-type TaskStatus = 'pending' | 'assigned' | 'running' | 'blocked' | 'completed' | 'failed' | 'cancelled'
+type TaskStatus = 'pending' | 'assigned' | 'running' | 'blocked' | 'review' | 'completed' | 'failed' | 'cancelled'
 
 export function requireMessageContent(value: string): string {
   const content = value.trim()
@@ -31,7 +31,7 @@ export function createTaskDispatchMessage(input: {
   senderSlotId: string
   recipientSlotId: string
   taskId: string
-  type: 'instruction' | 'progress' | 'result' | 'question' | 'warning'
+  type: 'instruction' | 'progress' | 'result' | 'question' | 'warning' | 'challenge' | 'rebuttal' | 'verdict'
   content: string
 }): TeamMessage {
   const id = String(MessageId(`dsh-hive:${randomUUID()}`))

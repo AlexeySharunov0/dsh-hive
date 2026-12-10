@@ -19,7 +19,7 @@ interface TeamToolHandlers {
   }) => Promise<{ taskId: string; status: string; deliveryState?: 'queued' | 'delivered' }>
   updateTask: (input: {
     taskId: string
-    status: 'pending' | 'assigned' | 'running' | 'blocked' | 'completed' | 'failed' | 'cancelled'
+    status: 'pending' | 'assigned' | 'running' | 'blocked' | 'review' | 'completed' | 'failed' | 'cancelled'
     result?: string
     error?: string
     ownerSlotId?: string
@@ -29,6 +29,33 @@ interface TeamToolHandlers {
     content: string,
     type?: 'instruction' | 'progress' | 'result' | 'question' | 'warning',
   ) => Promise<{ messageId: string; deliveryState: 'delivered' }>
+  challenge: (input: {
+    taskId: string
+    findings?: Array<{
+      claim: string
+      severity: 'block' | 'change' | 'nit'
+      evidence: string
+      why: string
+      check: string
+    }>
+    noFindings?: boolean
+    checked?: string[]
+  }) => Promise<{ disputeId: string; status: string; round: number }>
+  rebut: (input: {
+    taskId: string
+    responses: Array<{
+      findingId: string
+      decision: 'accept' | 'rebut' | 'amend'
+      note?: string
+      evidence?: string
+    }>
+  }) => Promise<{ disputeId: string; status: string; round: number }>
+  verdict: (input: {
+    taskId: string
+    outcome: 'accept' | 'accept-with-changes' | 'reject'
+    findings?: Array<{ findingId: string; accepted: boolean }>
+    note: string
+  }) => Promise<{ disputeId: string; status: string; taskStatus: string }>
 }
 
 export function registerTeamTools(
@@ -96,7 +123,7 @@ export function registerTeamTools(
       status: {
         type: 'string',
         required: true,
-        enum: ['pending', 'assigned', 'running', 'blocked', 'completed', 'failed', 'cancelled'],
+        enum: ['pending', 'assigned', 'running', 'blocked', 'review', 'completed', 'failed', 'cancelled'],
       },
       result: { type: 'string' },
       error: { type: 'string' },
@@ -150,6 +177,141 @@ export function registerTeamTools(
     execute: async (args, exec) => {
       handlers.assertIdentity(exec.agent)
       return handlers.sendMessage(args.recipientSlotId, args.content, args.type)
+    },
+  }))
+
+  agentCtx.tools.register(defineTool({
+    name: 'team_challenge',
+    description: [
+      'Challenge a result that is under adversarial review. Only the appointed critic may call this.',
+      'Attack the author claim itself: quote file or text evidence, give severity block/change/nit, say why it is wrong or risky, and name what to check.',
+      'A no-findings review must declare what was checked; agreement without a new check is a role failure.',
+      'Do not edit the author files while the dispute is open. Only team_challenge counts as a dispute turn.',
+    ].join(' '),
+    parameters: {
+      taskId: { type: 'string', required: true },
+      findings: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            claim: { type: 'string', required: true },
+            severity: { type: 'string', enum: ['block', 'change', 'nit'], required: true },
+            evidence: { type: 'string', required: true },
+            why: { type: 'string', required: true },
+            check: { type: 'string', required: true },
+          },
+        },
+      },
+      noFindings: { type: 'boolean', description: 'Declare an explicit no-findings review.' },
+      checked: { type: 'array', items: { type: 'string' }, description: 'What was checked for a no-findings review.' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          disputeId: { type: 'string', required: true },
+          status: { type: 'string', required: true },
+          round: { type: 'integer', required: true },
+        },
+        additionalProperties: false,
+      },
+      render: (_args, value) => [{
+        type: 'text',
+        text: `Dispute ${value.disputeId} is ${value.status} in round ${value.round}`,
+      }],
+    },
+    execute: async (args, exec) => {
+      handlers.assertIdentity(exec.agent)
+      return handlers.challenge(args)
+    },
+  }))
+  agentCtx.tools.register(defineTool({
+    name: 'team_rebut',
+    description: [
+      'Answer review findings as the task author. Only the author may call this.',
+      'Give exactly one decision per block and change finding id: accept, amend or rebut.',
+      'A rebut without a new fact (file, test, constraint or quote) is rejected. Accept or amend returns the task to work.',
+    ].join(' '),
+    parameters: {
+      taskId: { type: 'string', required: true },
+      responses: {
+        type: 'array',
+        required: true,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            findingId: { type: 'string', required: true },
+            decision: { type: 'string', enum: ['accept', 'rebut', 'amend'], required: true },
+            note: { type: 'string' },
+            evidence: { type: 'string', description: 'New fact required for a rebut.' },
+          },
+        },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          disputeId: { type: 'string', required: true },
+          status: { type: 'string', required: true },
+          round: { type: 'integer', required: true },
+        },
+        additionalProperties: false,
+      },
+      render: (_args, value) => [{
+        type: 'text',
+        text: `Rebuttal recorded; dispute ${value.disputeId} is ${value.status} in round ${value.round}`,
+      }],
+    },
+    execute: async (args, exec) => {
+      handlers.assertIdentity(exec.agent)
+      return handlers.rebut(args)
+    },
+  }))
+  agentCtx.tools.register(defineTool({
+    name: 'team_verdict',
+    description: [
+      'Decide a dispute as its independent judge. The author can never judge its own work.',
+      'Outcome: accept, accept-with-changes or reject. Decide every open block finding by id.',
+      'Do not average positions; if evidence is missing, escalate instead of guessing.',
+    ].join(' '),
+    parameters: {
+      taskId: { type: 'string', required: true },
+      outcome: { type: 'string', enum: ['accept', 'accept-with-changes', 'reject'], required: true },
+      findings: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            findingId: { type: 'string', required: true },
+            accepted: { type: 'boolean', required: true },
+          },
+        },
+      },
+      note: { type: 'string', required: true },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          disputeId: { type: 'string', required: true },
+          status: { type: 'string', required: true },
+          taskStatus: { type: 'string', required: true },
+        },
+        additionalProperties: false,
+      },
+      render: (_args, value) => [{
+        type: 'text',
+        text: `Verdict recorded; dispute ${value.disputeId} is ${value.status}, task is ${value.taskStatus}`,
+      }],
+    },
+    execute: async (args, exec) => {
+      handlers.assertIdentity(exec.agent)
+      return handlers.verdict(args)
     },
   }))
 }

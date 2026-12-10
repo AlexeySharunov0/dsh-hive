@@ -137,7 +137,7 @@ export type ConversationNode =
     senderName: string
     senderId: string
     senderRole: 'leader' | 'member' | 'system'
-    messageType: 'instruction' | 'progress' | 'result' | 'question' | 'warning' | 'system'
+    messageType: 'instruction' | 'progress' | 'result' | 'question' | 'warning' | 'system' | 'challenge' | 'rebuttal' | 'verdict'
     relatedTaskId?: string
   }
   | {
@@ -234,7 +234,7 @@ export interface TeamTaskView {
   id: string
   title: string
   description: string
-  status: 'pending' | 'assigned' | 'running' | 'blocked' | 'completed' | 'failed' | 'cancelled'
+  status: 'pending' | 'assigned' | 'running' | 'blocked' | 'review' | 'completed' | 'failed' | 'cancelled'
   ownerSlotId?: string
   createdBySlotId?: string
   dependencyIds: string[]

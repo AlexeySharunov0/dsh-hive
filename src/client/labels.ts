@@ -18,6 +18,7 @@ export function taskStatusLabel(status: string): string {
     case 'assigned': return t('已分配')
     case 'running': return t('进行中')
     case 'blocked': return t('受阻')
+    case 'review': return t('In review')
     case 'completed': return t('已完成')
     case 'failed': return t('失败')
     case 'cancelled': return t('已取消')
