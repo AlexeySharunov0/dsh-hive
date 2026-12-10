@@ -30,7 +30,8 @@ describe('WorkspaceService search', () => {
         get: () => ({ path: root, status: async () => 'ok' }),
       },
     } as unknown as Context
-    const service = new WorkspaceService(ctx, store, () => {}, () => {})
+    const service = new WorkspaceService(ctx, store,
+      () => false, () => {}, () => {})
 
     try {
       await expect(service.search(team.id, 'MAIN', 10)).resolves.toEqual([

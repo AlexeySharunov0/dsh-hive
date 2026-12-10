@@ -23,6 +23,7 @@ const config: Config = {
   sseHeartbeatMs: 20_000,
   runtimeConcurrency: 4,
   directMemberChatDefault: true,
+  workspaceWatch: false,
   assistantBuilderProvider: '',
   assistantBuilderModel: '',
   assistantBuilderAgentPresetId: '',

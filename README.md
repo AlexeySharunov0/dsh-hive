@@ -155,6 +155,23 @@ client (React)  ──POST /dsh-hive/api──▶  transport (zod-validated swit
 - `src/transport` — HTTP API, SSE stream, uploads.
 - `src/client` — injected React UI, i18n catalog, CSS modules.
 
+## Configuration
+
+Options live in the profile patch, for example `~/.dsh/profiles/web/cordis.patch.yml`:
+
+```yaml
+- id: dsh-hive
+  name: dsh-hive
+  config:
+    workspaceWatch: false
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `workspaceWatch` | `false` | Recursively watch the workspace and refresh the Files tab automatically. Off because watching a large repository can exhaust file descriptors. |
+| `directMemberChatDefault` | `true` | Default for "let me talk to regular members directly" on new teams |
+| `runtimeConcurrency` | `4` | Members started in parallel when a team boots |
+
 ## Known limitations
 
 - The Harness API has no way to delete a single session log; reset and dissolved
@@ -163,6 +180,9 @@ client (React)  ──POST /dsh-hive/api──▶  transport (zod-validated swit
   sends a full snapshot again; very long sessions are bounded by the 240-node window.
 - One workspace per team. Reviewers can be read-only, but file-level locking is not
   enforced; the inspector only warns when two members edit the same file.
+- Recursive workspace watching is off by default (`workspaceWatch`). On a large
+  repository chokidar can exhaust file descriptors, which is worse than a manual
+  refresh; the Files tab still refreshes when a conversation updates.
 - Model prices are not estimated; the usage panel reports tokens and cache hits.
 
 ## Links

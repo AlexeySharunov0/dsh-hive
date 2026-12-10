@@ -5,6 +5,7 @@ export interface Config {
   sseHeartbeatMs: number
   runtimeConcurrency: number
   directMemberChatDefault: boolean
+  workspaceWatch: boolean
   assistantBuilderProvider: string
   assistantBuilderModel: string
   assistantBuilderAgentPresetId: string
@@ -16,6 +17,7 @@ export const Config: Schema<Config> = Schema.object({
   sseHeartbeatMs: Schema.number().min(5_000).max(120_000).default(20_000),
   runtimeConcurrency: Schema.number().min(1).max(32).default(4),
   directMemberChatDefault: Schema.boolean().default(true),
+  workspaceWatch: Schema.boolean().default(false),
   assistantBuilderProvider: Schema.string().default(''),
   assistantBuilderModel: Schema.string().default(''),
   assistantBuilderAgentPresetId: Schema.string().default(''),

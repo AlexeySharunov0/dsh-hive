@@ -140,6 +140,7 @@ export class HiveService extends Service {
     this.workspace = new WorkspaceService(
       ctx,
       store,
+      () => this.config.workspaceWatch,
       teamId => {
         const team = this.store.getTeam(teamId)
         if (team !== undefined) this.publish('workspace', teamId, team.revision, 'workspace.changed')
@@ -1162,6 +1163,7 @@ export class HiveService extends Service {
     })
     await this.activity(kind, teamId, next.revision, summary)
     this.publish('team', teamId, next.revision, kind)
+    if (next.state === 'active') this.workspace.watch(next.id, next.workspacePath)
     return next
   }
 

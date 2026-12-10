@@ -7,6 +7,36 @@ import { watch, type FSWatcher } from 'chokidar'
 const execFileAsync = promisify(execFile)
 const MAX_GIT_CHANGES = 2_000
 
+/**
+ * Watchers run over the user's whole repository, so build output, dependency
+ * trees and virtual environments have to stay out of the event stream.
+ */
+const IGNORED_DIRECTORIES = [
+  '.git',
+  'node_modules',
+  'dist',
+  'build',
+  'out',
+  'coverage',
+  '.next',
+  '.nuxt',
+  '.cache',
+  '.venv',
+  'venv',
+  'target',
+  'vendor',
+  'Pods',
+  '__pycache__',
+  '.pytest_cache',
+  '.mypy_cache',
+  '.dsh-hive',
+]
+
+function isIgnoredPath(path: string): boolean {
+  const segments = path.split(/[/\\]/)
+  return segments.some(segment => IGNORED_DIRECTORIES.includes(segment))
+}
+
 export type WorkspaceGitChangeKind =
   | 'added'
   | 'copied'
@@ -63,12 +93,9 @@ export class WorkspaceTracker {
     if (current !== undefined) void this.unwatch(teamId)
 
     const fileWatcher = watch(workspacePath, {
-      ignored: [/(^|[/\\])\.git([/\\]|$)/, /(^|[/\\])node_modules([/\\]|$)/],
+      ignored: (path: string) => isIgnoredPath(path),
       ignoreInitial: true,
-      awaitWriteFinish: {
-        stabilityThreshold: 180,
-        pollInterval: 50,
-      },
+      depth: 8,
     })
     const gitWatcher = watch([
       join(workspacePath, '.git', 'index'),
@@ -79,8 +106,14 @@ export class WorkspaceTracker {
     this.watched.set(teamId, watched)
     fileWatcher.on('all', () => { this.schedule(teamId) })
     gitWatcher.on('all', () => { this.schedule(teamId) })
-    fileWatcher.on('error', error => { this.onError(teamId, error) })
-    gitWatcher.on('error', error => { this.onError(teamId, error) })
+    const failSoft = (error: unknown): void => {
+      // A watcher that ran out of descriptors (EMFILE) would otherwise spin on
+      // the same error; drop it and let the panel refresh manually.
+      this.onError(teamId, error)
+      void this.unwatch(teamId)
+    }
+    fileWatcher.on('error', failSoft)
+    gitWatcher.on('error', failSoft)
   }
 
   async unwatch(teamId: string): Promise<void> {

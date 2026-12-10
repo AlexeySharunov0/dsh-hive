@@ -27,6 +27,7 @@ export class WorkspaceService {
   constructor(
     private readonly ctx: Context,
     private readonly store: HiveStore,
+    private readonly watchEnabled: () => boolean,
     onChange: (teamId: string) => void,
     onError: (teamId: string, error: unknown) => void,
   ) {
@@ -34,7 +35,10 @@ export class WorkspaceService {
   }
 
   startTracking(): void {
-    for (const team of this.store.listTeams()) this.watch(team.id, team.workspacePath)
+    if (!this.watchEnabled()) return
+    for (const team of this.store.listTeams()) {
+      if (team.state === 'active') this.watch(team.id, team.workspacePath)
+    }
   }
 
   dispose(): Promise<void> {
@@ -42,6 +46,12 @@ export class WorkspaceService {
   }
 
   watch(teamId: string, workspacePath: string): void {
+    // Recursive watching is opt-in: on a large repository it can exhaust file
+    // descriptors, so the plugins stays with manual refresh by default.
+    if (!this.watchEnabled()) return
+    // Drafts and broken teams do not need a watcher either.
+    const team = this.store.getTeam(teamId)
+    if (team === undefined || team.state !== 'active') return
     this.tracker.watch(teamId, workspacePath)
   }
 
