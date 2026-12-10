@@ -399,6 +399,15 @@ function TeamWorkbench({
           </Button>
         </span>
         </div>
+        {snapshot !== undefined
+          && snapshot.conversations.every(conversation => conversation.nodes.length === 0)
+          && team.members[team.leaderSlotId] !== undefined && (
+            <div className={css.workbenchHint}>
+              {t('Type the task into the {name} column to start — the leader assigns the work.', {
+                name: team.members[team.leaderSlotId]!.displayName,
+              })}
+            </div>
+          )}
         {error && <div role="alert" className={css.workbenchError}>{error}</div>}
         {memberActionError && memberToRemove === undefined && (
           <div role="alert" className={css.workbenchError}>{memberActionError}</div>

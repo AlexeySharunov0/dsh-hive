@@ -2637,15 +2637,6 @@ textarea.input {
   }
 }
 
-.localeSelect {
-  height: 28px;
-  padding: 0 var(--dsw-space-2, 8px);
-  border: 0.5px solid var(--dsw-color-border-subtle, rgba(0, 0, 0, 0.12));
-  border-radius: var(--dsw-radius-sm, 6px);
-  background: var(--dsw-color-surface-raised, transparent);
-  color: var(--dsw-color-text-primary, inherit);
-  font-size: 12px;
-}
 
 .settingsHeaderActions,
 .shellHeaderActions {
@@ -3243,4 +3234,15 @@ select.input {
 .settingsSection button:focus-visible {
   outline: 1px solid var(--dsw-alias-state-business-primary);
   outline-offset: 1px;
+}
+
+
+.workbenchHint {
+  flex: none;
+  padding: 7px 14px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }

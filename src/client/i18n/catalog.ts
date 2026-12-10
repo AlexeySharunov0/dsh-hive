@@ -433,4 +433,7 @@ export const catalog: Record<string, Translation> = {
   'Used when the primary model is not available in this profile.': { zh: '当主要模型在当前 Profile 不可用时使用。', ru: 'Используется, если основная модель недоступна в этом профиле.' },
 
   'Open workbench': { zh: '打开工作台', ru: 'Открыть рабочее пространство' },
+
+  'Start here: what should the team do?': { zh: '从这里开始：团队要完成什么？', ru: 'Начните здесь: что должна сделать команда?' },
+  'Type the task into the {name} column to start — the leader assigns the work.': { zh: '在 {name} 一栏输入任务即可开始，Leader 会分派工作。', ru: 'Напишите задачу в колонку {name} — лидер распределит работу.' },
 }

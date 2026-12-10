@@ -560,7 +560,12 @@ export function ConversationColumn({
             event.currentTarget.form?.requestSubmit()
           }}
           disabled={!canChat || uploadingFiles}
-          placeholder={!canChat ? t('当前不可直接对话') : t('Message {name}…', { name: member.displayName })}
+          autoFocus={canChat && member.role === 'leader' && (conversation?.nodes.length ?? 0) === 0}
+          placeholder={!canChat
+            ? t('当前不可直接对话')
+            : member.role === 'leader' && (conversation?.nodes.length ?? 0) === 0
+              ? t('Start here: what should the team do?')
+              : t('Message {name}…', { name: member.displayName })}
           aria-controls={composerTrigger === undefined ? undefined : composerMenuId}
           aria-expanded={composerTrigger !== undefined}
           aria-activedescendant={composerTrigger !== undefined && composerCandidates.length > 0
@@ -604,26 +609,37 @@ export function ConversationColumn({
               tabIndex={-1}
               onChange={event => { void uploadFiles(event.currentTarget.files) }}
             />
-            <select
-              className={css.permissionSelect}
-              aria-label={t('{name} permission', { name: member.displayName })}
-              value={permissionPresetId}
-              disabled={changingPermission || permissionPresets.length === 0}
-              onChange={event => { void changePermission(event.target.value) }}
+            <label
+              className={`${css.permissionControl} ${changingPermission ? css.permissionControlDisabled : ''}`}
+              title={t('{name} permission', { name: member.displayName })}
             >
-              {permissionPresets.map(permission => (
-                <option key={permission.value} value={permission.value}>
-                  {t('Permission · {permission}', { permission: permissionLabel(permission.value, permission.name) })}
-                </option>
-              ))}
-            </select>
+              <span className={css.controlLabel}>
+                {permissionLabel(
+                  permissionPresetId,
+                  permissionPresets.find(item => item.value === permissionPresetId)?.name,
+                )}
+              </span>
+              <select
+                className={css.permissionSelect}
+                aria-label={t('{name} permission', { name: member.displayName })}
+                value={permissionPresetId}
+                disabled={changingPermission || permissionPresets.length === 0}
+                onChange={event => { void changePermission(event.target.value) }}
+              >
+                {permissionPresets.map(permission => (
+                  <option key={permission.value} value={permission.value}>
+                    {permissionLabel(permission.value, permission.name)}
+                  </option>
+                ))}
+              </select>
+            </label>
             {modelCapabilities.value?.reasoning !== undefined
               && modelCapabilities.value.reasoning.efforts.length > 0 && (
                 <label
                   className={`${css.reasoningModeControl} ${changingReasoning ? css.reasoningModeControlDisabled : ''}`}
                   title={t('Thinking: {mode}; applies from the next turn', { mode: reasoningModeLabel })}
                 >
-                  <span>{t('思考模式')}</span>
+                  <span className={css.controlLabel}>{t('思考模式')}</span>
                   <select
                     aria-label={t('{name} thinking mode; currently {mode}; applies from the next turn', { name: member.displayName, mode: reasoningModeLabel })}
                     value={reasoningEffort}
@@ -661,7 +677,7 @@ export function ConversationColumn({
             <Tooltip label={sending ? t('发送中…') : t('发送消息')} side="top" delayMs={400}>
               <button
                 type="submit"
-                className={css.composerIconButton}
+                className={`${css.composerIconButton} ${css.composerSendButton}`}
                 disabled={!canChat || sending || uploadingFiles || !content.trim()}
                 aria-label={sending ? t('发送中') : t('发送消息')}
               >
