@@ -504,7 +504,7 @@ export class HiveService extends Service {
       leaderSlotId,
       state: 'draft',
       directMemberChat: input.directMemberChat ?? this.config.directMemberChatDefault,
-      disputeProtocol: input.disputeProtocol ?? false,
+      disputeProtocol: input.disputeProtocol ?? true,
       disputes: {},
       members,
       retiredSessions: {},
@@ -882,7 +882,7 @@ export class HiveService extends Service {
       name: input.name,
       workspaceId: input.workspaceId,
       directMemberChat: true,
-      disputeProtocol: input.templateId === 'software-dev',
+      disputeProtocol: true,
       members,
     })
     return this.startTeam(draft.id)

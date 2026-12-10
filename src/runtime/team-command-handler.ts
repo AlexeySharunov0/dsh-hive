@@ -245,9 +245,17 @@ export class TeamCommandHandler {
           'This task is under an open dispute; close it with team_verdict before completing it',
         )
       }
-      if (input.status === 'review'
-        || (input.status === 'completed' && team.disputeProtocol && dispute === undefined)) {
-        return await this.openDispute(teamId, team, task, input.result)
+      const closedDispute = dispute !== undefined
+        && (dispute.status === 'verdict' || dispute.status === 'withdrawn')
+      if (input.status === 'review' || (input.status === 'completed' && !closedDispute)) {
+        const opened = await this.openDispute(teamId, team, task, input.result)
+        if (opened !== undefined) return opened
+        if (input.status === 'review') {
+          throw new HiveError(
+            'INVALID_REQUEST',
+            'A review needs an independent critic and judge; this team has no eligible member',
+          )
+        }
       }
       const nextOwnerSlotId = input.ownerSlotId ?? task.ownerSlotId
       const ownerChanged = input.ownerSlotId !== undefined && input.ownerSlotId !== task.ownerSlotId
@@ -580,7 +588,7 @@ export class TeamCommandHandler {
     team: TeamAggregate,
     task: TeamTask,
     result?: string,
-  ): Promise<TaskCommandResult> {
+  ): Promise<TaskCommandResult | undefined> {
     const authorSlotId = task.ownerSlotId ?? task.createdBySlotId ?? team.leaderSlotId
     const judge = this.selectJudge(team, authorSlotId)
     const criticSlotIds = Object.values(team.members)
@@ -588,6 +596,7 @@ export class TeamCommandHandler {
         && member.id !== authorSlotId
         && member.id !== judge)
       .map(member => member.id)
+    if (judge === undefined || criticSlotIds.length === 0) return undefined
     const now = new Date().toISOString()
     const base: TeamDispute = {
       id: randomUUID(),
@@ -604,36 +613,6 @@ export class TeamCommandHandler {
       roundDeadlineAt: new Date(Date.now() + DISPUTE_ROUND_MS).toISOString(),
       createdAt: now,
       updatedAt: now,
-    }
-    if (judge === undefined || criticSlotIds.length === 0) {
-      const reason = judge === undefined
-        ? 'No independent judge is available for this task'
-        : 'No independent critic is available for this task'
-      const escalated: TeamDispute = {
-        ...base,
-        status: 'escalated',
-        escalationReason: reason,
-        updatedAt: now,
-      }
-      const message = createTaskDispatchMessage({
-        team,
-        senderSlotId: team.leaderSlotId,
-        recipientSlotId: team.leaderSlotId,
-        taskId: task.id,
-        type: 'question',
-        content: `Dispute for "${task.title}" needs a user decision: ${reason}. Ask the user how to proceed.`,
-      })
-      await this.saveDispute(
-        teamId,
-        task,
-        escalated,
-        'blocked',
-        [message],
-        'team.dispute_escalated',
-        `Dispute for ${task.title} escalated`,
-        { error: reason, ...(result === undefined ? {} : { result }) },
-      )
-      return { taskId: task.id, status: 'blocked', blockedBy: [] }
     }
     const dispute: TeamDispute = {
       ...base,

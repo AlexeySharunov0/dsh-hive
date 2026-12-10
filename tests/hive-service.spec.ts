@@ -1028,6 +1028,71 @@ describe('HiveService', () => {
     expect(final.tasks[created.taskId]!.status).toBe('completed')
   })
 
+  it('applies the dispute law to custom teams without the template flag', async () => {
+    const { ctx, service, store } = createHarness()
+    const assistant = await service.createAssistant(assistantInput())
+    const draft = await service.createTeamDraft({
+      name: 'Custom Team',
+      workspaceId: 'workspace-1',
+      members: [
+        { assistantId: assistant.id, role: 'leader' },
+        { assistantId: assistant.id, role: 'member' },
+        { assistantId: assistant.id, role: 'member' },
+      ],
+    })
+    await store.updateTeam(draft.id, team => ({
+      ...team,
+      state: 'active',
+      disputeProtocol: false,
+    }))
+    const team = service.getTeam(draft.id)
+    const author = Object.values(team.members).find(member => member.role === 'member')!
+    const runtime = new TeamRuntime(ctx, config, service)
+    const internals = runtimeInternals(runtime)
+    internals.owned.set(author.sessionId, fakeOwned(fakeAgent()))
+
+    const created = await internals.commands.createTask(team.id, team.leaderSlotId, {
+      title: 'Custom review',
+      ownerSlotId: author.id,
+    })
+    await internals.commands.updateTask(team.id, author.id, {
+      taskId: created.taskId,
+      status: 'completed',
+      result: 'done',
+    })
+
+    const final = service.getTeam(team.id)
+    expect(final.tasks[created.taskId]!.status).toBe('review')
+    expect(Object.values(final.disputes)).toHaveLength(1)
+  })
+
+  it('completes a task normally when the team has no independent critic', async () => {
+    const { ctx, service, store } = createHarness()
+    const assistant = await service.createAssistant(assistantInput())
+    const draft = await service.createTeamDraft({
+      name: 'Solo Team',
+      workspaceId: 'workspace-1',
+      members: [{ assistantId: assistant.id, role: 'leader' }],
+    })
+    await store.updateTeam(draft.id, team => ({ ...team, state: 'active' }))
+    const team = service.getTeam(draft.id)
+    const runtime = new TeamRuntime(ctx, config, service)
+    const internals = runtimeInternals(runtime)
+    internals.owned.set(team.members[team.leaderSlotId]!.sessionId, fakeOwned(fakeAgent()))
+
+    const created = await internals.commands.createTask(team.id, team.leaderSlotId, {
+      title: 'Solo task',
+      ownerSlotId: team.leaderSlotId,
+    })
+    await internals.commands.updateTask(team.id, team.leaderSlotId, {
+      taskId: created.taskId,
+      status: 'completed',
+      result: 'done',
+    })
+
+    expect(service.getTeam(team.id).tasks[created.taskId]!.status).toBe('completed')
+  })
+
   it('keeps critics independent until the round closes', async () => {
     const { ctx, service, store } = createHarness()
     const assistant = await service.createAssistant(assistantInput())
@@ -1098,9 +1163,10 @@ describe('HiveService', () => {
       members: [
         { assistantId: assistant.id, role: 'leader' },
         { assistantId: assistant.id, role: 'member' },
+        { assistantId: assistant.id, role: 'member' },
       ],
     })
-    await store.updateTeam(draft.id, team => ({ ...team, state: 'active', disputeProtocol: true }))
+    await store.updateTeam(draft.id, team => ({ ...team, state: 'active' }))
     const team = service.getTeam(draft.id)
     const critic = Object.values(team.members).find(member => member.role === 'member')!
     const runtime = new TeamRuntime(ctx, config, service)

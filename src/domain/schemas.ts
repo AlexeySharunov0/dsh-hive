@@ -172,7 +172,7 @@ export const teamAggregateSchema = z.object({
     'error',
   ]),
   directMemberChat: z.boolean(),
-  disputeProtocol: z.boolean().default(false),
+  disputeProtocol: z.boolean().default(true),
   disputes: z.record(z.string(), teamDisputeSchema).default({}),
   memoryEnabled: z.boolean().optional(),
   members: z.record(z.string(), teamMemberSlotSchema),

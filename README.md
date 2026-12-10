@@ -154,8 +154,10 @@ dependencies are unfinished.
 
 ### Adversarial review
 
-The **Software development** template turns a reported result into a bounded
-dispute instead of an instant completion:
+Every team turns a reported result into a bounded dispute when it has an
+independent critic and judge; a team with no second member completes normally.
+The rules are the same for template and custom teams, and existing teams pick
+them up without migration:
 
 1. the leader moves the task to `review` and wakes the critics (in the template,
    the Reviewer);
@@ -169,8 +171,9 @@ dispute instead of an instant completion:
 
 Two rounds maximum. An unresolved block after the last round, a missing judge or a
 cancelled task escalates or withdraws the dispute; the task cannot be completed
-while the dispute is open. Other templates keep the ordinary task flow, and teams
-created before this protocol have it disabled.
+while the dispute is open. A leader is expected to delegate: prompts for every team forbid taking an
+implementation task itself while another member is available. If a team has no
+eligible critic or judge, tasks keep the ordinary completion flow.
 
 ### Recovering a stuck team
 
