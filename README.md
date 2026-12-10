@@ -32,7 +32,7 @@ layer: a task board, a durable mailbox and a shared working directory.
   diffs without leaving the workbench.
 - **Model fallback.** An assistant can name a second provider/model; when the primary
   one cannot be resolved in the current profile, members start on the fallback.
-- **Live alerts.** A counter on the launcher, a warning dot on tabs, the window title
+- **Live alerts.** A counter in the sidebar entry, a warning dot on tabs, the window title
   and optional desktop notifications when a member needs an answer.
 - **Templates.** Development, review, docs and research teams are two clicks away.
 - **Portable teams.** Export a team to JSON and import it on another machine.
@@ -68,9 +68,9 @@ npm start -- --profile desktop     # register in the Desktop profile instead
 After `npm start` prints the URL:
 
 1. Open it. The `?token=…` part is required, otherwise Harness answers 401.
-2. The **Hive launcher** is the floating pill pinned to the left edge of the window,
-   roughly two thirds down. Click it to open the workbench. If you cannot see it,
-   use **Settings → Hive → Open workbench**.
+2. Click **Hive** in the sidebar footer, directly above **Settings**. The entry
+   shows a counter when a member waits for you. If the sidebar is collapsed it is
+   the round icon next to the settings gear.
 3. In the workbench press `+` in the team list, choose a template, pick a provider,
    a model and a workspace, then press **Create and start**.
 4. The team opens as columns. Type the goal into the Leader column and press Enter.
@@ -86,7 +86,7 @@ npm start -- --profile desktop
 The `desktop` profile is owned by the Electron application: the plain `dsh` CLI
 refuses to manage it, so the launcher calls the CLI that ships inside the app.
 Quit DeepSeek Harness Desktop completely (`Cmd+Q`) and reopen it to load Hive;
-restarting also ends the current chat session. The same launcher and
+restarting also ends the current chat session. The same sidebar entry and
 **Settings → Hive** appear there.
 
 ### Manual install
@@ -115,7 +115,7 @@ Removing the plugin never touches your workspaces.
 
 1. Open **Settings → Hive** and check the health panel: provider, models and Agent
    Presets must be reachable.
-2. Open the floating **Hive** button, press `+`, and pick a template.
+2. Click **Hive** in the sidebar footer, press `+`, and pick a template.
 3. Choose a provider, a model and a workspace. Hive creates the assistants, the team
    and the first sessions.
 4. Describe the goal to the Leader. It splits the work and assigns members.
