@@ -103,13 +103,29 @@ console.log(`\n▶ packed ${filename}`)
 
 run('npx', ['--yes', '@deepseek-ai/dsh', 'plugin', '--profile', profile, 'add', tarball])
 
+console.log(`
+Next steps:
+  1. Open the URL Harness prints below. Keep the ?token=… part, it authorises the page.
+  2. The Hive launcher is the floating pill on the left edge, about two thirds
+     down the window. Click it to open the workbench.
+     Cannot find it? Settings → Hive → "Open workbench".
+  3. In the workbench press + in the team list, pick a template, choose a
+     workspace, then press "Create and start".
+`)
+
+if (profile !== 'web' && !noServe) {
+  console.log(`✔ Hive is installed into the '${profile}' profile.`)
+  console.log('  Restart DeepSeek Harness Desktop to load it.')
+  process.exit(0)
+}
+
 if (noServe) {
-  console.log(`\n✔ Hive is installed into the '${profile}' profile.`)
+  console.log(`✔ Hive is installed into the '${profile}' profile.`)
   console.log('  Start Harness with: npx @deepseek-ai/dsh web')
   process.exit(0)
 }
 
-console.log('\n▶ starting DeepSeek Harness…')
+console.log('▶ starting DeepSeek Harness…')
 const serve = spawnSync('npx', ['--yes', '@deepseek-ai/dsh', 'web'], {
   cwd: root,
   stdio: 'inherit',

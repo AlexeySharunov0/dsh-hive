@@ -431,4 +431,6 @@ export const catalog: Record<string, Translation> = {
   'None': { zh: '无', ru: 'Нет' },
   'Select a model': { zh: '选择模型', ru: 'Выберите модель' },
   'Used when the primary model is not available in this profile.': { zh: '当主要模型在当前 Profile 不可用时使用。', ru: 'Используется, если основная модель недоступна в этом профиле.' },
+
+  'Open workbench': { zh: '打开工作台', ru: 'Открыть рабочее пространство' },
 }

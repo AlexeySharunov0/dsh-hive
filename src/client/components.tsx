@@ -368,6 +368,9 @@ export function HiveSettingsSection(_props: SettingsSectionOwnerProps): JSX.Elem
           <Button variant="ghost" size="sm" onClick={() => { void load() }} disabled={loading}>
             {loading ? t('刷新中…') : t('刷新')}
           </Button>
+          <Button variant="primary" size="sm" onClick={openTeams}>
+            {t('Open workbench')}
+          </Button>
         </div>
       </div>
       {error && <div role="alert" className={css.error}>{error}</div>}

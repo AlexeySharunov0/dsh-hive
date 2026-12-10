@@ -63,6 +63,23 @@ npm start -- --no-serve            # only install and register the plugin
 npm start -- --profile desktop     # register in the Desktop profile instead
 ```
 
+### Where to click
+
+After `npm start` prints the URL:
+
+1. Open it. The `?token=…` part is required, otherwise Harness answers 401.
+2. The **Hive launcher** is the floating pill pinned to the left edge of the window,
+   roughly two thirds down. Click it to open the workbench. If you cannot see it,
+   use **Settings → Hive → Open workbench**.
+3. In the workbench press `+` in the team list, choose a template, pick a provider,
+   a model and a workspace, then press **Create and start**.
+4. The team opens as columns. Type the goal into the Leader column and press Enter.
+   Tasks, timeline, usage, memory and health are in the bottom inspector; files and
+   Git diffs are in the right panel.
+
+The same launcher appears inside DeepSeek Harness Desktop after installing the plugin
+into the `desktop` profile (`npm start -- --profile desktop`) and restarting the app.
+
 ### Manual install
 
 If you prefer to run the steps yourself:
