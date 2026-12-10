@@ -30,6 +30,7 @@ import { isTeamExecuting } from '../team-status.js'
 import type { WorkspaceChoice } from '../types.js'
 import { ConversationColumn } from '../workbench/ConversationColumn.js'
 import { WorkbenchInspector } from '../workbench/Inspector.js'
+import { TeamTemplates } from './TeamTemplates.js'
 import { WorkspacePanel } from '../workspace/WorkspacePanel.js'
 import { t } from '../i18n/index.js'
 
@@ -51,6 +52,7 @@ export function TeamPanel({
   onChanged: () => Promise<void>
 }): JSX.Element {
   const [creating, setCreating] = useState(false)
+  const [createMode, setCreateMode] = useState<'templates' | 'custom'>('templates')
   const [managingAssistants, setManagingAssistants] = useState(false)
   const selectedTeam = teams.find(team => team.id === selectedTeamId)
   const visibleTeams = selectedTeamId === undefined
@@ -131,17 +133,51 @@ export function TeamPanel({
         className={css.teamCreateDialog ?? ''}
         contentClassName={css.teamCreateContent ?? ''}
       >
-        <TeamForm
-          catalog={catalog}
-          assistants={assistants}
-          pickWorkspace={pickWorkspace}
-          onCancel={() => { setCreating(false) }}
-          onCreated={async teamId => {
-            setCreating(false)
-            openTeam(teamId)
-            await onChanged()
-          }}
-        />
+        <div className={css.createModeTabs} role="tablist" aria-label={t('How to start')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={createMode === 'templates'}
+            className={`${css.createModeTab} ${createMode === 'templates' ? css.createModeTabActive : ''}`}
+            onClick={() => { setCreateMode('templates') }}
+          >
+            {t('Templates')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={createMode === 'custom'}
+            className={`${css.createModeTab} ${createMode === 'custom' ? css.createModeTabActive : ''}`}
+            onClick={() => { setCreateMode('custom') }}
+          >
+            {t('Build manually')}
+          </button>
+        </div>
+        {createMode === 'templates'
+          ? (
+              <TeamTemplates
+                catalog={catalog}
+                pickWorkspace={pickWorkspace}
+                onCreated={async teamId => {
+                  setCreating(false)
+                  openTeam(teamId)
+                  await onChanged()
+                }}
+              />
+            )
+          : (
+              <TeamForm
+                catalog={catalog}
+                assistants={assistants}
+                pickWorkspace={pickWorkspace}
+                onCancel={() => { setCreating(false) }}
+                onCreated={async teamId => {
+                  setCreating(false)
+                  openTeam(teamId)
+                  await onChanged()
+                }}
+              />
+            )}
       </AnimatedModal>
     </section>
   )
