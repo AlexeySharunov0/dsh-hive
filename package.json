@@ -64,7 +64,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run guard:architecture && npm run typecheck && npm run test && npm run build",
-    "guard:architecture": "node scripts/check-architecture.mjs"
+    "guard:architecture": "node scripts/check-architecture.mjs",
+    "start": "node scripts/start.mjs"
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0"

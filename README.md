@@ -40,31 +40,50 @@ layer: a task board, a durable mailbox and a shared working directory.
 
 ## Requirements
 
-- Node.js `22.19.0+` or `24.0.0+`
-- DeepSeek Harness `0.2.x` (`0.2.0-rc.2` or newer in the 0.2 line)
-- `pnpm` on `PATH` (Harness uses it to install plugins)
+- Node.js `22.19.0+` or `24+`
+- DeepSeek Harness `0.2.x` (installed automatically through `npx`)
+- `pnpm` on `PATH`; `npm start` installs it when missing
+
+## Run with one command
 
 ```bash
-npm install -g pnpm
+git clone -b main https://github.com/AlexeySharunov0/dsh-hive.git
+cd dsh-hive
+npm start
 ```
 
-## Install
+`npm start` checks Node, installs `pnpm` if needed, installs dependencies, builds
+and packs the plugin, registers it in the Harness `web` profile, and starts Harness.
+Open the printed address (normally <http://127.0.0.1:3080/>).
 
-Web profile:
+Useful flags:
 
 ```bash
-npx @deepseek-ai/dsh plugin --profile web add dsh-hive
+npm start -- --no-serve            # only install and register the plugin
+npm start -- --profile desktop     # register in the Desktop profile instead
+```
+
+### Manual install
+
+If you prefer to run the steps yourself:
+
+```bash
+npm install
+npm pack
+npx @deepseek-ai/dsh plugin --profile web add ./dsh-hive-0.2.0.tgz
 npx @deepseek-ai/dsh web
 ```
 
-Desktop: install the exact build into the profile the app manages, then restart the app.
+The package is not published to npm yet, so use the packed tarball rather than
+`dsh plugin add dsh-hive`.
+
+### Uninstall
 
 ```bash
-dsh plugin add --save-exact dsh-hive@0.2.0
+npx @deepseek-ai/dsh plugin --profile web remove dsh-hive
 ```
 
-Remove it again with `npx @deepseek-ai/dsh plugin --profile web remove dsh-hive`;
-removing the plugin never touches your workspaces.
+Removing the plugin never touches your workspaces.
 
 ## Quick start
 
