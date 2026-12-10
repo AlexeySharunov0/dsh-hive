@@ -383,4 +383,11 @@ export const catalog: Record<string, Translation> = {
   'A lead that splits a question, plus a researcher who gathers evidence.': { zh: '把问题拆分的负责人，加上收集证据的研究者。', ru: 'Ведущий делит вопрос, исследователь собирает факты.' },
   'Research lead': { zh: '调研负责人', ru: 'Ведущий исследования' },
   'Researcher': { zh: '研究者', ru: 'Исследователь' },
+
+  '{count} members are waiting for you': { zh: '{count} 个成员在等你', ru: 'Ждут вашего ответа: {count}' },
+  'Hive needs you': { zh: 'Hive 需要你', ru: 'Hive ждёт вас' },
+  'A member is waiting for your answer.': { zh: '有成员在等待你的回答。', ru: 'Участник ждёт вашего ответа.' },
+  '"{name}" is waiting for your answer.': { zh: '“{name}”正在等待你的回答。', ru: '«{name}» ждёт вашего ответа.' },
+  'Notify me when a member needs an answer': { zh: '成员需要回答时通知我', ru: 'Уведомлять, когда участнику нужен ответ' },
+  'Uses desktop notifications; the browser asks for permission once.': { zh: '使用桌面通知，浏览器只会询问一次权限。', ru: 'Используются системные уведомления; браузер спросит разрешение один раз.' },
 }

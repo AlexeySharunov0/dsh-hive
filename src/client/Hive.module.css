@@ -2877,3 +2877,52 @@ textarea.input {
   color: var(--dsw-alias-label-tertiary);
   font-size: 12px;
 }
+
+.floatingTeamLauncherWaiting {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-warn-primary, #d97706);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.statusWaiting {
+  background: var(--dsw-alias-state-warn-primary, #d97706);
+}
+
+.notifyToggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  cursor: pointer;
+}
+
+.notifyToggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.notifyToggle strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.notifyToggle small {
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+}

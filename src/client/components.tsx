@@ -121,7 +121,7 @@ function storeFloatingLauncherPlacement(placement: FloatingLauncherPlacement): v
   }
 }
 
-function FloatingTeamLauncher({ hasExecutingTeam }: { hasExecutingTeam: boolean }): JSX.Element {
+function FloatingTeamLauncher({ hasExecutingTeam, waiting }: { hasExecutingTeam: boolean; waiting: number }): JSX.Element {
   const [placement, setPlacement] = useState<FloatingLauncherPlacement>()
   const [dragPosition, setDragPosition] = useState<FloatingLauncherPosition>()
   const [dragging, setDragging] = useState(false)
@@ -289,11 +289,13 @@ function FloatingTeamLauncher({ hasExecutingTeam }: { hasExecutingTeam: boolean 
         onMouseLeave={() => {
           setTooltipSuppressed(false)
         }}
-        aria-label={hasExecutingTeam ? t('打开团队工作台，有团队正在执行任务') : t('打开团队工作台')}
+        aria-label={waiting > 0 ? t('{count} members are waiting for you', { count: waiting }) : hasExecutingTeam ? t('打开团队工作台，有团队正在执行任务') : t('打开团队工作台')}
       >
         <span className={css.floatingTeamLauncherIcon}>
           <IconAgentPresetOutlineRegular size={18} />
-          {hasExecutingTeam && <span className={css.floatingTeamLauncherState} aria-hidden="true" />}
+          {waiting > 0
+            ? <span className={css.floatingTeamLauncherWaiting} aria-hidden="true">{waiting}</span>
+            : hasExecutingTeam ? <span className={css.floatingTeamLauncherState} aria-hidden="true" /> : null}
         </span>
         <span className={css.floatingTeamLauncherLabel}>{t('团队')}</span>
       </button>
@@ -368,6 +370,7 @@ export function HiveSettingsSection(_props: SettingsSectionOwnerProps): JSX.Elem
         </div>
       </div>
       {error && <div role="alert" className={css.error}>{error}</div>}
+      <NotificationToggle />
       <AssistantPanel catalog={catalog} assistants={assistants} onChanged={load} />
     </section>
   )
@@ -380,12 +383,15 @@ export function HiveOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<Wo
   const { catalog, assistants, teams, error, load } = useHiveData(true)
   const selectedTeam = teams.find(team => team.id === selectedTeamId)
   const hasExecutingTeam = teams.some(isTeamExecuting)
+  const waiting = countWaiting(teams)
+  useWaitingTitle(waiting, visible)
+  useDesktopNotifications(teams, waiting)
   const headerTitle = selectedTeam?.name ?? t('Agent 团队')
   const headerSubtitle = selectedTeam === undefined
     ? t('多个平级 Agent，共享一个 Workspace')
     : t('{count} members · {path}', { count: Object.keys(selectedTeam.members).length, path: selectedTeam.workspacePath })
 
-  if (!visible) return <FloatingTeamLauncher hasExecutingTeam={hasExecutingTeam} />
+  if (!visible) return <FloatingTeamLauncher hasExecutingTeam={hasExecutingTeam} waiting={waiting} />
 
   return (
     <section className={css.fullscreenWorkbench} aria-label={t('Agent 团队工作台')}>
@@ -467,4 +473,87 @@ export function HiveOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<Wo
       </div>
     </section>
   )
+}
+
+
+function NotificationToggle(): JSX.Element {
+  const [enabled, setEnabled] = useState(() => desktopNotificationsEnabled())
+  return (
+    <label className={css.notifyToggle}>
+      <input
+        type="checkbox"
+        checked={enabled}
+        onChange={event => {
+          setEnabled(event.target.checked)
+          setDesktopNotifications(event.target.checked)
+        }}
+      />
+      <span>
+        <strong>{t('Notify me when a member needs an answer')}</strong>
+        <small>{t('Uses desktop notifications; the browser asks for permission once.')}</small>
+      </span>
+    </label>
+  )
+}
+
+function countWaiting(teams: TeamView[]): number {
+  let total = 0
+  for (const team of teams) {
+    for (const member of Object.values(team.members)) {
+      if (member.lastRuntimeState === 'waiting_approval') total += 1
+    }
+    for (const task of Object.values(team.tasks)) {
+      if (task.approval === 'pending') total += 1
+    }
+  }
+  return total
+}
+
+const baseTitle = typeof document === 'undefined' ? '' : document.title
+
+function useWaitingTitle(waiting: number, visible: boolean): void {
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    document.title = waiting > 0 && !visible ? `(${waiting}) ${baseTitle}` : baseTitle
+    return () => { document.title = baseTitle }
+  }, [visible, waiting])
+}
+
+const NOTIFY_KEY = 'dsh-hive:desktop-notifications'
+
+export function desktopNotificationsEnabled(): boolean {
+  try {
+    return window.localStorage.getItem(NOTIFY_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+
+export function setDesktopNotifications(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(NOTIFY_KEY, enabled ? 'on' : 'off')
+  } catch {
+    // Notification preference is a convenience; ignore storage failures.
+  }
+  if (enabled && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    void Notification.requestPermission()
+  }
+}
+
+function useDesktopNotifications(teams: TeamView[], waiting: number): void {
+  const previous = useRef(waiting)
+  useEffect(() => {
+    const grew = waiting > previous.current
+    previous.current = waiting
+    if (!grew || waiting === 0) return
+    if (!desktopNotificationsEnabled()) return
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    const team = teams.find(item => Object.values(item.members).some(member => member.lastRuntimeState === 'waiting_approval')
+      || Object.values(item.tasks).some(task => task.approval === 'pending'))
+    new Notification(t('Hive needs you'), {
+      body: team === undefined
+        ? t('A member is waiting for your answer.')
+        : t('"{name}" is waiting for your answer.', { name: team.name }),
+    })
+  }, [teams, waiting])
 }

@@ -313,7 +313,13 @@ function TeamWorkbench({
                 <span className={css.memberAvatar}>{member.displayName.slice(0, 1).toUpperCase()}</span>
                 <span className={css.memberTabName}>{member.displayName}</span>
                 {member.role === 'leader' && <CrownIcon size={15} className={css.leaderCrown} title="Leader" />}
-                <span className={`${css.statusDot} ${conversation?.status === 'running' ? css.statusRunning : css.statusIdle}`} />
+                <span className={`${css.statusDot} ${
+                  conversation?.status === 'running'
+                    ? css.statusRunning
+                    : conversation?.status === 'waiting_approval' || (conversation?.pendingInteractions.length ?? 0) > 0
+                      ? css.statusWaiting
+                      : css.statusIdle
+                }`} />
               </button>
               {member.role !== 'leader' && (
                 <span className={css.memberTabActions}>
@@ -874,7 +880,11 @@ function TeamCard({
               <span className={css.memberTileCopy}>
                 <span className={css.memberTileName} title={member.displayName}>{member.displayName}</span>
                 <span className={css.memberRuntime}>
-                  <span className={`${css.statusDot} ${member.lastRuntimeState === 'running' ? css.statusRunning : css.statusIdle}`} />
+                  <span className={`${css.statusDot} ${
+                    member.lastRuntimeState === 'running'
+                      ? css.statusRunning
+                      : member.lastRuntimeState === 'waiting_approval' ? css.statusWaiting : css.statusIdle
+                  }`} />
                   {memberStatusLabel(member.lastRuntimeState)}
                 </span>
               </span>
