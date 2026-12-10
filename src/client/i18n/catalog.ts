@@ -440,4 +440,12 @@ export const catalog: Record<string, Translation> = {
   'Waiting for the leader to assign work': { zh: '等待 Leader 分配任务', ru: 'Ждёт задачу от лидера' },
   'Waiting for the leader': { zh: '等待 Leader', ru: 'Ждёт лидера' },
   'Message {name}': { zh: '给 {name} 发消息', ru: 'Написать {name}' },
+
+  'Model settings': { zh: '模型设置', ru: 'Настройки модели' },
+  'Permission: {permission} · Thinking: {mode}': { zh: '权限：{permission} · 思考模式：{mode}', ru: 'Права: {permission} · Размышление: {mode}' },
+  'Loaded Skills: {list}': { zh: '已加载 Skills：{list}', ru: 'Загруженные навыки: {list}' },
+  'No Skills loaded': { zh: '未加载 Skills', ru: 'Навыки не загружены' },
+  'Hide the team list': { zh: '隐藏团队列表', ru: 'Скрыть список команд' },
+  'Show the team list': { zh: '显示团队列表', ru: 'Показать список команд' },
+  'Expand conversation': { zh: '放大对话', ru: 'Развернуть диалог' },
 }

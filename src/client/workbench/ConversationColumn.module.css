@@ -1460,3 +1460,312 @@
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
+
+/* ---------------------------------------------------------------------------
+ * Modern chat surface: plain assistant text, quiet tool rows, inline notices
+ * and a single model-settings menu instead of per-control popovers.
+ * ------------------------------------------------------------------------- */
+
+.composerFooter,
+.composerUtilities {
+  flex-wrap: nowrap;
+}
+
+.composerUtilities {
+  gap: 2px;
+}
+
+.composerActions {
+  gap: 2px;
+}
+
+.contextUsageButton,
+.skillsInfoButton {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+}
+
+.contextUsageRing {
+  width: 22px;
+  height: 22px;
+}
+
+.modelMenu {
+  position: absolute;
+  left: 8px;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(250px, calc(100vw - 40px));
+  box-sizing: border-box;
+  padding: 10px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-elevation-prominent, var(--dsw-alias-shadow-l1));
+}
+
+.modelField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.modelSelect {
+  height: 28px;
+  padding: 0 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.modelSelect:focus-visible {
+  border-color: var(--dsw-alias-state-business-primary);
+  outline: 1px solid var(--dsw-alias-state-business-primary);
+  outline-offset: -1px;
+}
+
+/* Assistant prose is plain; only the human gets a bubble. */
+
+.messageNode {
+  max-width: 100%;
+  padding: 0;
+  border-radius: 0;
+}
+
+.assistantMessage {
+  align-self: stretch;
+  padding: 2px 0 6px;
+}
+
+.userMessage {
+  align-self: flex-end;
+  max-width: 86%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-layer-3);
+}
+
+.streamingMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+}
+
+.streamingMark::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-business-primary);
+  animation: hivePulse 1.1s ease-in-out infinite;
+}
+
+@keyframes hivePulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+/* Notices read as centered meta lines, not alerts. */
+
+.noticeNode {
+  align-self: center;
+  width: auto;
+  max-width: calc(100% - 20px);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.noticeError {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* Tool calls are quiet disclosure rows with a left rail when expanded. */
+
+.toolCard {
+  width: 100%;
+  align-self: stretch;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  overflow: hidden;
+}
+
+.toolCard summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.toolCard summary:hover,
+.toolCard[open] summary {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.toolIcon {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+}
+
+.toolSection {
+  margin: 2px 0 4px 12px;
+  padding-left: 10px;
+  border-left: 1.5px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 17px;
+}
+
+.toolSection pre {
+  margin: 4px 0 6px;
+  padding: 8px 10px;
+  max-height: 240px;
+  overflow: auto;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  font-family: var(--dsh-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  line-height: 17px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.toolError {
+  margin: 2px 0 6px 22px;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 11px;
+}
+
+/* Team messages: a name row and a quiet bubble, no card frame. */
+
+.teamMessageCard {
+  width: auto;
+  max-width: 100%;
+  align-self: stretch;
+  overflow: visible;
+  padding: 4px 0 6px;
+  border: 0;
+  background: transparent;
+}
+
+.teamMessageHeader {
+  margin-bottom: 3px;
+}
+
+.teamMessageIdentity strong {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.teamMessageMemberId {
+  color: var(--dsw-alias-label-caption);
+  font-size: 10px;
+}
+
+.teamMessageType {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10px;
+}
+
+.teamMessageText {
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 12px;
+  line-height: 19px;
+}
+
+.teamMessageResult .teamMessageText {
+  border-color: var(--dsw-alias-border-l3);
+}
+
+/* Thinking block: a quiet row that opens into a left-railed trace. */
+
+.reasoningBlock {
+  margin-bottom: 6px;
+}
+
+.reasoningBlock summary {
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.reasoningBlock summary:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.reasoningBlock pre {
+  margin: 4px 0 6px;
+  padding: 2px 0 2px 10px;
+  border-left: 1.5px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: pre-wrap;
+}
+
+/* Empty column: compact onboarding, not a hero. */
+
+.columnEmpty {
+  gap: 5px;
+  padding: 20px 16px;
+}
+
+.columnEmpty strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.columnEmpty > span:last-child {
+  max-width: 240px;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+
+.columnExpand {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.columnExpand:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}

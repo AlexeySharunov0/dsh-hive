@@ -123,9 +123,12 @@ Removing the plugin never touches your workspaces.
 
 ## Workbench tour
 
+- **Team list** collapses with the chevron next to the title; the choice is remembered.
 - **Member tabs** toggle columns; the layout is remembered per team.
-- **Composer**: `/` inserts a Skill, `@` mentions a workspace file, the paperclip
-  uploads a file, and the speech-bubble button inserts a message template.
+- **Composer**: only the Leader has a permanent one. Members expose a compact
+  **Message** row when direct chat is allowed. `/` inserts a Skill, `@` mentions a
+  workspace file, the paperclip uploads a file, and the buttons insert a template or
+  open model settings (permission and thinking mode).
 - **Permission and thinking mode** apply to the selected member from the next turn.
 - **Inspector** (bottom): tasks, timeline, usage, memory and health.
 - **Workspace** (right): file tree, search, preview, Git changes and diffs.

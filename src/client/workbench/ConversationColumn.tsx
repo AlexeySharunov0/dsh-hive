@@ -84,6 +84,9 @@ export function ConversationColumn({
   const [composerCandidatesError, setComposerCandidatesError] = useState<string>()
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [composerOpen, setComposerOpen] = useState(member.role === 'leader')
+  const [controlsOpen, setControlsOpen] = useState(false)
+  const controlsButtonRef = useRef<HTMLButtonElement>(null)
+  const controlsMenuRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const composerTriggerOptionsRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -124,6 +127,18 @@ export function ConversationColumn({
   useEffect(() => {
     setReasoningEffort(member.reasoningEffort ?? '')
   }, [member.reasoningEffort])
+
+  useEffect(() => {
+    if (!controlsOpen) return
+    const close = (event: MouseEvent): void => {
+      const target = event.target as Node
+      if (controlsButtonRef.current?.contains(target) === true) return
+      if (controlsMenuRef.current?.contains(target) === true) return
+      setControlsOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => { document.removeEventListener('mousedown', close) }
+  }, [controlsOpen])
 
   useEffect(() => {
     if (!composerOpen) return
@@ -399,6 +414,18 @@ export function ConversationColumn({
         </div>
         <div className={css.columnHeaderActions}>
           <span className={css.columnStatus}>{statusLabel}</span>
+          {!expanded && (
+            <Tooltip label={t('Expand conversation')} side="bottom" delayMs={400}>
+              <button
+                type="button"
+                className={css.columnExpand}
+                aria-label={t('Expand conversation')}
+                onClick={() => { onExpandedChange(true) }}
+              >
+                ⤢
+              </button>
+            </Tooltip>
+          )}
           {expanded && (
             <Tooltip label={t('关闭放大对话')} side="bottom" delayMs={400}>
               <button
@@ -639,52 +666,58 @@ export function ConversationColumn({
               tabIndex={-1}
               onChange={event => { void uploadFiles(event.currentTarget.files) }}
             />
-            <label
-              className={`${css.permissionControl} ${changingPermission ? css.permissionControlDisabled : ''}`}
-              title={t('{name} permission', { name: member.displayName })}
+            <button
+              ref={controlsButtonRef}
+              type="button"
+              className={`${css.composerIconButton} ${controlsOpen ? css.composerIconButtonActive : ''}`}
+              aria-label={t('Model settings')}
+              aria-expanded={controlsOpen}
+              title={t('Permission: {permission} · Thinking: {mode}', {
+                permission: permissionLabel(permissionPresetId, permissionPresets.find(item => item.value === permissionPresetId)?.name),
+                mode: reasoningModeLabel,
+              })}
+              onClick={() => { setControlsOpen(value => !value) }}
             >
-              <span className={css.controlLabel}>
-                {permissionLabel(
-                  permissionPresetId,
-                  permissionPresets.find(item => item.value === permissionPresetId)?.name,
-                )}
-              </span>
-              <select
-                className={css.permissionSelect}
-                aria-label={t('{name} permission', { name: member.displayName })}
-                value={permissionPresetId}
-                disabled={changingPermission || permissionPresets.length === 0}
-                onChange={event => { void changePermission(event.target.value) }}
-              >
-                {permissionPresets.map(permission => (
-                  <option key={permission.value} value={permission.value}>
-                    {permissionLabel(permission.value, permission.name)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {modelCapabilities.value?.reasoning !== undefined
-              && modelCapabilities.value.reasoning.efforts.length > 0 && (
-                <label
-                  className={`${css.reasoningModeControl} ${changingReasoning ? css.reasoningModeControlDisabled : ''}`}
-                  title={t('Thinking: {mode}; applies from the next turn', { mode: reasoningModeLabel })}
-                >
-                  <span className={css.controlLabel}>{t('思考模式')}</span>
+              <ControlsIcon size={16} />
+            </button>
+            {controlsOpen && (
+              <div ref={controlsMenuRef} className={css.modelMenu} role="dialog" aria-label={t('Model settings')}>
+                <label className={css.modelField}>
+                  <span>{t('权限预设')}</span>
                   <select
-                    aria-label={t('{name} thinking mode; currently {mode}; applies from the next turn', { name: member.displayName, mode: reasoningModeLabel })}
-                    value={reasoningEffort}
-                    disabled={changingReasoning}
-                    onChange={event => { void changeReasoning(event.target.value) }}
+                    className={css.modelSelect}
+                    value={permissionPresetId}
+                    disabled={changingPermission || permissionPresets.length === 0}
+                    onChange={event => { void changePermission(event.target.value) }}
                   >
-                    <option value="">{defaultReasoningLabel(modelCapabilities.value)}</option>
-                    {modelCapabilities.value.reasoning.efforts.map(effort => (
-                      <option key={effort.id} value={effort.id}>
-                        {reasoningEffortLabel(modelCapabilities.value, effort.id)}
+                    {permissionPresets.map(permission => (
+                      <option key={permission.value} value={permission.value}>
+                        {permissionLabel(permission.value, permission.name)}
                       </option>
                     ))}
                   </select>
                 </label>
-              )}
+                {modelCapabilities.value?.reasoning !== undefined
+                  && modelCapabilities.value.reasoning.efforts.length > 0 && (
+                    <label className={css.modelField}>
+                      <span>{t('思考模式')}</span>
+                      <select
+                        className={css.modelSelect}
+                        value={reasoningEffort}
+                        disabled={changingReasoning}
+                        onChange={event => { void changeReasoning(event.target.value) }}
+                      >
+                        <option value="">{defaultReasoningLabel(modelCapabilities.value)}</option>
+                        {modelCapabilities.value.reasoning.efforts.map(effort => (
+                          <option key={effort.id} value={effort.id}>
+                            {reasoningEffortLabel(modelCapabilities.value, effort.id)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+              </div>
+            )}
           </div>
           <div className={css.composerActions}>
             <AssistantSkillsInfo skills={member.assistantSnapshot.skillAllowlist} />
@@ -723,29 +756,31 @@ export function ConversationColumn({
 }
 
 function AssistantSkillsInfo({ skills }: { skills: readonly string[] }): JSX.Element {
+  const label = skills.length === 0
+    ? t('No Skills loaded')
+    : t('Loaded Skills: {list}', { list: skills.join(', ') })
   return (
-    <div className={css.skillsInfo}>
-      <button
-        type="button"
-        className={css.skillsInfoButton}
-        aria-label={skills.length === 0 ? t('当前助手未加载 Skills') : t('Show {count} loaded Skills', { count: skills.length })}
-      >
-        <InfoIcon size={16} />
-      </button>
-      <div className={css.skillsInfoPopover} role="tooltip">
-        <div className={css.skillsInfoHeading}>
-          <strong>{t('已加载 Skills')}</strong>
-          <span>{t('{count} loaded', { count: skills.length })}</span>
-        </div>
-        {skills.length === 0
-          ? <span className={css.skillsInfoEmpty}>{t('当前助手未加载 Skill')}</span>
-          : (
-            <ul className={css.skillsInfoList}>
-              {skills.map(skill => <li key={skill}>{skill}</li>)}
-            </ul>
-          )}
+    <Tooltip label={label} side="top" delayMs={300}>
+      <div className={css.skillsInfo}>
+        <button
+          type="button"
+          className={css.skillsInfoButton}
+          aria-label={label}
+        >
+          <InfoIcon size={16} />
+        </button>
       </div>
-    </div>
+    </Tooltip>
+  )
+}
+
+function ControlsIcon({ size }: { size: number }): JSX.Element {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2.5 5h11M2.5 11h11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <circle cx="6" cy="5" r="1.7" fill="var(--dsw-alias-bg-layer-1, #fff)" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="10.5" cy="11" r="1.7" fill="var(--dsw-alias-bg-layer-1, #fff)" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
   )
 }
 
@@ -785,45 +820,39 @@ function ContextUsageMeter({
     ? 0
     : Math.round(usage.cacheReadTokens / usage.inputTokens * 100)
   const details = [
+    t('About {used} / {window} tokens used, {percent}%', {
+      used: formatTokenCount(usage.usedTokens),
+      window: usage.contextWindow === undefined ? '?' : formatTokenCount(usage.contextWindow),
+      percent: percent ?? 0,
+    }),
     t('Input {value}', { value: formatTokenCount(usage.inputTokens) }),
     t('Output {value}', { value: formatTokenCount(usage.outputTokens) }),
     t('Cache hit {percent}%', { percent: cacheHitPercent }),
-    ...(usage.cacheWriteTokens > 0 ? [t('Cache write {value}', { value: formatTokenCount(usage.cacheWriteTokens) })] : []),
-    ...(usage.reasoningTokens > 0 ? [t('Thinking {value}', { value: formatTokenCount(usage.reasoningTokens) })] : []),
   ]
   return (
-    <div className={`${css.contextUsage} ${pressureClass}`}>
-      <button
-        type="button"
-        className={css.contextUsageButton}
-        aria-label={percent === undefined
-          ? t('About {used} tokens used; context window size is unknown', { used: usage.usedTokens })
-          : t('About {used} / {window} tokens used, {percent}%', { used: usage.usedTokens, window: usage.contextWindow ?? 0, percent: percent ?? 0 })}
-      >
-        <svg className={css.contextUsageRing} viewBox="0 0 36 36" aria-hidden="true">
-          <circle className={css.contextUsageRingTrack} cx="18" cy="18" r="14" />
-          {percent !== undefined && (
-            <circle
-              className={css.contextUsageRingValue}
-              cx="18"
-              cy="18"
-              r="14"
-              pathLength="100"
-              strokeDasharray={`${percent} 100`}
-            />
-          )}
-        </svg>
-      </button>
-      <div className={css.contextUsagePopover} role="tooltip">
-        <strong>{t('Used {value} tokens', { value: formatTokenCount(usage.usedTokens) })}</strong>
-        <span>
-          {usage.contextWindow === undefined
-            ? t('上下文窗口大小未知')
-            : t('Context window {window} · {percent}% used', { window: formatTokenCount(usage.contextWindow), percent: percent ?? 0 })}
-        </span>
-        <span>{details.join(' · ')}</span>
+    <Tooltip label={details.join(' · ')} side="top" delayMs={250}>
+      <div className={`${css.contextUsage} ${pressureClass}`}>
+        <button
+          type="button"
+          className={css.contextUsageButton}
+          aria-label={details[0]}
+        >
+          <svg className={css.contextUsageRing} viewBox="0 0 36 36" aria-hidden="true">
+            <circle className={css.contextUsageRingTrack} cx="18" cy="18" r="14" />
+            {percent !== undefined && (
+              <circle
+                className={css.contextUsageRingValue}
+                cx="18"
+                cy="18"
+                r="14"
+                pathLength="100"
+                strokeDasharray={`${percent} 100`}
+              />
+            )}
+          </svg>
+        </button>
       </div>
-    </div>
+    </Tooltip>
   )
 }
 
