@@ -188,21 +188,6 @@ export function HiveOverlay({
 
       <div className={css.fullscreenWorkbenchMain}>
         <header className={css.shellHeader}>
-          <button
-            type="button"
-            className={css.iconButton}
-            onClick={() => {
-              const next = !navigatorOpen
-              setNavigatorOpen(next)
-              storeNavigatorOpen(next)
-            }}
-            aria-label={navigatorOpen ? t('Hide the team list') : t('Show the team list')}
-            title={navigatorOpen ? t('Hide the team list') : t('Show the team list')}
-          >
-            {navigatorOpen
-              ? <IconChevronLeftOutlineMedium size={16} />
-              : <IconChevronRightOutlineMedium size={16} />}
-          </button>
           <div className={css.headerCopy}>
             <div className={css.shellTitleRow}>
               <h1 className={css.title} title={headerTitle}>{headerTitle}</h1>
@@ -213,6 +198,21 @@ export function HiveOverlay({
             <p className={css.subtitle} title={headerSubtitle}>{headerSubtitle}</p>
           </div>
           <div className={css.shellHeaderActions}>
+            <button
+              type="button"
+              className={css.iconButton}
+              onClick={() => {
+                const next = !navigatorOpen
+                setNavigatorOpen(next)
+                storeNavigatorOpen(next)
+              }}
+              aria-label={navigatorOpen ? t('Hide the team list') : t('Show the team list')}
+              title={navigatorOpen ? t('Hide the team list') : t('Show the team list')}
+            >
+              {navigatorOpen
+                ? <IconChevronLeftOutlineMedium size={16} />
+                : <IconChevronRightOutlineMedium size={16} />}
+            </button>
             <button type="button" className={css.iconButton} onClick={closeHive} aria-label={t('关闭工作台')}>
               <IconCloseOutlineRegular size={16} />
             </button>
