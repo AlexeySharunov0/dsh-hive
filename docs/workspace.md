@@ -52,7 +52,7 @@ Workspace 是 Git 仓库时，**变更** 页签会分类展示：
 浏览器无法把任意本地绝对路径安全地直接交给 Host Agent。因此，从输入框选择 Workspace 外文件时，插件会：
 
 1. 上传文件内容到团队 Workspace。
-2. 保存到 `.agent-team/uploads/`。
+2. 保存到 `.dsh-hive/uploads/`。
 3. 在消息中插入 Workspace 内路径。
 
 删除附件后再次添加同一文件，会尽量复用可用名称；发生同名冲突时才会生成新的安全文件名。

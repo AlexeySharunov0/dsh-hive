@@ -6,9 +6,9 @@ import { SessionId, type SessionEvent, type SessionHeader } from '@deepseek-ai/d
 import type {} from '@deepseek-ai/dsh-session-persistence'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { Config } from '../config.js'
-import { AgentTeamError } from '../domain/errors.js'
+import { HiveError } from '../domain/errors.js'
 import type { CreateAssistantInput } from '../domain/types.js'
-import type { AgentTeamService } from '../service/agent-team-service.js'
+import type { HiveService } from '../service/hive-service.js'
 import type {
   AssistantBuilderModelPreferenceStore,
   AssistantBuilderModelReference,
@@ -24,7 +24,7 @@ import { AssistantStreamTracker, projectConversation } from './conversation-proj
 import { liveSessionEvents, readPersistedSessionEvents } from './session-log.js'
 import type { TeamInteractionBridge } from './team-interaction-bridge.js'
 
-export const ASSISTANT_BUILDER_SESSION_ID = 'agent-team:assistant-builder'
+export const ASSISTANT_BUILDER_SESSION_ID = 'dsh-hive:assistant-builder'
 const ASSISTANT_BUILDER_SESSION_PREFIX = `${ASSISTANT_BUILDER_SESSION_ID}:`
 const ASSISTANT_BUILDER_DRAFT_ID = `${ASSISTANT_BUILDER_SESSION_PREFIX}draft`
 
@@ -79,7 +79,7 @@ export class AssistantBuilderRuntime {
   constructor(
     private readonly ctx: Context,
     private readonly config: Config,
-    private readonly service: AgentTeamService,
+    private readonly service: HiveService,
     private readonly modelPreferences: AssistantBuilderModelPreferenceStore,
     private readonly interactions: TeamInteractionBridge,
   ) {
@@ -168,7 +168,7 @@ export class AssistantBuilderRuntime {
     const provider = rawProvider.trim()
     const model = rawModel.trim()
     const content = rawContent.trim()
-    if (content.length === 0) throw new AgentTeamError('INVALID_REQUEST', 'Message content is required')
+    if (content.length === 0) throw new HiveError('INVALID_REQUEST', 'Message content is required')
     await this.validateModelReference(provider, model)
     const base = await this.resolveConfiguration(ASSISTANT_BUILDER_DRAFT_ID)
     const sessionId = `${ASSISTANT_BUILDER_SESSION_PREFIX}${randomUUID()}`
@@ -192,7 +192,7 @@ export class AssistantBuilderRuntime {
 
   async sendMessage(sessionId: string, rawContent: string): Promise<{ messageId: string }> {
     const content = rawContent.trim()
-    if (content.length === 0) throw new AgentTeamError('INVALID_REQUEST', 'Message content is required')
+    if (content.length === 0) throw new HiveError('INVALID_REQUEST', 'Message content is required')
     const handle = await this.ensureOnline(await this.requireExistingSessionId(sessionId))
     const message = createUserMessage({
       content: [{ type: 'text', text: content }],
@@ -208,7 +208,7 @@ export class AssistantBuilderRuntime {
     const provider = rawProvider.trim()
     const model = rawModel.trim()
     if (provider.length === 0 || model.length === 0) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Assistant Builder provider and model are required')
+      throw new HiveError('INVALID_REQUEST', 'Assistant Builder provider and model are required')
     }
     const targetSessionId = await this.requireExistingSessionId(sessionId)
     const reconfiguring = this.reconfigure(targetSessionId, provider, model)
@@ -236,7 +236,7 @@ export class AssistantBuilderRuntime {
     const sessionId = await this.requireExistingSessionId(rawSessionId)
     await this.ensureOnline(sessionId)
     if (this.activeSessionId !== sessionId) {
-      throw new AgentTeamError('INTERACTION_NOT_FOUND', '该交互请求不属于当前团队 Agent 小助手会话')
+      throw new HiveError('INTERACTION_NOT_FOUND', '该交互请求不属于当前团队 Agent 小助手会话')
     }
     await this.interactions.respond(sessionId, interactionId, response)
   }
@@ -248,12 +248,12 @@ export class AssistantBuilderRuntime {
     await this.starting?.catch(() => undefined)
     const sessionId = rawSessionId.trim()
     if (!isAssistantBuilderSessionId(sessionId)) {
-      throw new AgentTeamError('INVALID_REQUEST', `Invalid Assistant Builder conversation '${sessionId}'`)
+      throw new HiveError('INVALID_REQUEST', `Invalid Assistant Builder conversation '${sessionId}'`)
     }
     if (this.isConversationArchived(sessionId)) return
     const current = sessionId === this.activeSessionId ? this.handle : undefined
     if (current?.agent.status === 'running') {
-      throw new AgentTeamError('INVALID_REQUEST', '请先停止团队 Agent 小助手当前回复，再归档会话')
+      throw new HiveError('INVALID_REQUEST', '请先停止团队 Agent 小助手当前回复，再归档会话')
     }
     await this.ctx.workspaceRegistry.archiveSession(SessionId(sessionId))
     if (current !== undefined) {
@@ -287,7 +287,7 @@ export class AssistantBuilderRuntime {
     try {
       await this.ctx.sessions.flush(handle.agent.session)
     } catch (error) {
-      this.ctx.logger.warn('agent-team: assistant builder session flush failed', error)
+      this.ctx.logger.warn('dsh-hive: assistant builder session flush failed', error)
     }
     await handle.dispose()
     this.handle = undefined
@@ -306,10 +306,10 @@ export class AssistantBuilderRuntime {
       this.handle = handle
       return handle
     } catch (error) {
-      if (error instanceof AgentTeamError) throw error
+      if (error instanceof HiveError) throw error
       const message = error instanceof Error ? error.message : String(error)
-      this.ctx.logger.warn(`agent-team: assistant builder activation failed: ${message}`, error)
-      throw new AgentTeamError(
+      this.ctx.logger.warn(`dsh-hive: assistant builder activation failed: ${message}`, error)
+      throw new HiveError(
         'SESSION_CREATE_FAILED',
         `团队 Agent 小助手启动失败：${message}`,
         { cause: message },
@@ -337,7 +337,7 @@ export class AssistantBuilderRuntime {
     await this.starting?.catch(() => undefined)
     const current = this.handle
     if (current?.agent.status === 'running') {
-      throw new AgentTeamError('INVALID_REQUEST', '请先停止当前小助手回复，再切换会话')
+      throw new HiveError('INVALID_REQUEST', '请先停止当前小助手回复，再切换会话')
     }
     if (current !== undefined) {
       await this.ctx.sessions.flush(current.agent.session)
@@ -354,7 +354,7 @@ export class AssistantBuilderRuntime {
     await this.starting?.catch(() => undefined)
     const current = this.handle
     if (current !== undefined && current.agent.status === 'running') {
-      throw new AgentTeamError(
+      throw new HiveError(
         'INVALID_REQUEST',
         '请先停止团队 Agent 小助手当前回复，再切换模型',
       )
@@ -381,7 +381,7 @@ export class AssistantBuilderRuntime {
     const sessionId = SessionId(rawSessionId)
     const cwd = process.cwd()
     if (this.ctx.agents.get(sessionId) !== undefined) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'AGENT_HANDLE_OWNERSHIP_CONFLICT',
         `Session '${rawSessionId}' is live without this plugin's AgentHandle`,
       )
@@ -420,7 +420,7 @@ export class AssistantBuilderRuntime {
         .map(tool => tool.name)
         .filter(name => !allowedTools.has(name))
       if (deniedTools.length > 0) agentCtx.tools.restrict({ deny: deniedTools })
-      const promptSection = 'agent-team:assistant-builder'
+      const promptSection = 'dsh-hive:assistant-builder'
       agentCtx.systemPrompt.section({
         name: promptSection,
         order: 10,
@@ -429,7 +429,7 @@ export class AssistantBuilderRuntime {
       this.ctx.permissionPresets.set(agent.session, configuration.permissionPresetId)
       const assembly = await agentCtx.systemPrompt.assemble(assembleContextFor(agent))
       if (!assembly.sections.some(section => section.name === promptSection)) {
-        throw new AgentTeamError(
+        throw new HiveError(
           'PRESET_PROMPT_INCOMPATIBLE',
           `Preset '${configuration.agentPresetId}' replaced the Assistant Builder prompt`,
         )
@@ -439,7 +439,7 @@ export class AssistantBuilderRuntime {
     const persisted = (await this.ctx.sessionPersistence.list())
       .some(snapshot => String(snapshot.header.id) === rawSessionId)
     if (!persisted && !allowCreate) {
-      throw new AgentTeamError('INVALID_REQUEST', `Unknown Assistant Builder conversation '${rawSessionId}'`)
+      throw new HiveError('INVALID_REQUEST', `Unknown Assistant Builder conversation '${rawSessionId}'`)
     }
     return persisted
       ? this.ctx.agents.resume({ resumeSessionId: sessionId, agentOptions, setup })
@@ -467,14 +467,14 @@ export class AssistantBuilderRuntime {
       ?? persistedModel?.model
       ?? this.config.assistantBuilderModel.trim()
     if (requestedModel.length > 0 && requestedProvider.length === 0) {
-      throw new AgentTeamError('INVALID_REQUEST', 'assistantBuilderModel requires assistantBuilderProvider')
+      throw new HiveError('INVALID_REQUEST', 'assistantBuilderModel requires assistantBuilderProvider')
     }
     const providers = this.ctx.llm.listProviders()
     const candidates = requestedProvider.length > 0
       ? providers.filter(provider => provider.id === requestedProvider)
       : providers
     if (candidates.length === 0) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'MODEL_REFERENCE_INVALID',
         requestedProvider.length > 0
           ? `Unknown Assistant Builder provider '${requestedProvider}'`
@@ -495,7 +495,7 @@ export class AssistantBuilderRuntime {
       break
     }
     if (provider.length === 0 || model.length === 0) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'MODEL_REFERENCE_INVALID',
         requestedModel.length > 0
           ? `Unknown Assistant Builder model '${requestedProvider}/${requestedModel}'`
@@ -511,7 +511,7 @@ export class AssistantBuilderRuntime {
         ? 'read-only'
         : this.ctx.permissionPresets.defaultPreset)
     if (!this.ctx.permissionPresets.names.includes(permissionPresetId)) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'PERMISSION_PRESET_INVALID',
         `Unknown Assistant Builder permission preset '${permissionPresetId}'`,
       )
@@ -527,7 +527,7 @@ export class AssistantBuilderRuntime {
       return preference
     } catch (error) {
       this.ctx.logger.warn(
-        `agent-team: saved Assistant Builder model '${preference.provider}/${preference.model}' is unavailable; falling back`,
+        `dsh-hive: saved Assistant Builder model '${preference.provider}/${preference.model}' is unavailable; falling back`,
         error,
       )
       return undefined
@@ -536,12 +536,12 @@ export class AssistantBuilderRuntime {
 
   private async validateModelReference(provider: string, model: string): Promise<void> {
     if (provider.length === 0 || model.length === 0) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Assistant Builder provider and model are required')
+      throw new HiveError('INVALID_REQUEST', 'Assistant Builder provider and model are required')
     }
     try {
       await this.ctx.llm.resolveModelInfo(provider, model)
     } catch (error) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'MODEL_REFERENCE_INVALID',
         `Cannot resolve Assistant Builder model '${provider}/${model}'`,
         undefined,
@@ -553,16 +553,16 @@ export class AssistantBuilderRuntime {
   private async requireExistingSessionId(rawSessionId: string): Promise<string> {
     const sessionId = rawSessionId.trim()
     if (!isAssistantBuilderSessionId(sessionId)) {
-      throw new AgentTeamError('INVALID_REQUEST', `Invalid Assistant Builder conversation '${sessionId}'`)
+      throw new HiveError('INVALID_REQUEST', `Invalid Assistant Builder conversation '${sessionId}'`)
     }
     if (this.isConversationArchived(sessionId)) {
-      throw new AgentTeamError('INVALID_REQUEST', `Unknown Assistant Builder conversation '${sessionId}'`)
+      throw new HiveError('INVALID_REQUEST', `Unknown Assistant Builder conversation '${sessionId}'`)
     }
     if (sessionId === this.activeSessionId) return sessionId
     const exists = (await this.ctx.sessionPersistence.list())
       .some(snapshot => String(snapshot.header.id) === sessionId)
     if (!exists) {
-      throw new AgentTeamError('INVALID_REQUEST', `Unknown Assistant Builder conversation '${sessionId}'`)
+      throw new HiveError('INVALID_REQUEST', `Unknown Assistant Builder conversation '${sessionId}'`)
     }
     return sessionId
   }
@@ -595,7 +595,7 @@ export class AssistantBuilderRuntime {
           ? undefined
           : await this.service.mcpCatalog(args.agentPresetId)
         if ((args.provider === undefined) !== (args.model === undefined)) {
-          throw new AgentTeamError('INVALID_REQUEST', 'Provider and model must be supplied together')
+          throw new HiveError('INVALID_REQUEST', 'Provider and model must be supplied together')
         }
         const modelCapabilities = args.provider === undefined || args.model === undefined
           ? undefined
@@ -671,7 +671,7 @@ export class AssistantBuilderRuntime {
       execute: async (args, exec) => {
         this.assertToolIdentity(exec.agent?.id, sessionId)
         if (exec.agent === undefined) {
-          throw new AgentTeamError('INVALID_REQUEST', 'Assistant Builder Agent is unavailable')
+          throw new HiveError('INVALID_REQUEST', 'Assistant Builder Agent is unavailable')
         }
         const input = await this.service.validateAssistantDraft({
           name: args.name,
@@ -714,11 +714,11 @@ export class AssistantBuilderRuntime {
       execute: async (_args, exec) => {
         this.assertToolIdentity(exec.agent?.id, sessionId)
         if (exec.agent === undefined) {
-          throw new AgentTeamError('INVALID_REQUEST', 'Assistant Builder Agent is unavailable')
+          throw new HiveError('INVALID_REQUEST', 'Assistant Builder Agent is unavailable')
         }
         const pending = this.pendingDrafts.get(sessionId)
         if (pending === undefined) {
-          throw new AgentTeamError(
+          throw new HiveError(
             'INVALID_REQUEST',
             '没有等待确认的助手草稿，请先重新校验草稿',
           )
@@ -727,7 +727,7 @@ export class AssistantBuilderRuntime {
           liveSessionEvents(exec.agent.session),
           pending.preparedThroughSeq,
         )) {
-          throw new AgentTeamError(
+          throw new HiveError(
             'INVALID_REQUEST',
             '必须等待用户在新的消息中明确同意当前助手配置',
           )
@@ -741,7 +741,7 @@ export class AssistantBuilderRuntime {
 
   private assertToolIdentity(id: unknown, sessionId: string): void {
     if (String(id) !== sessionId || !isAssistantBuilderSessionId(sessionId)) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Assistant Builder tool called outside its owned Agent')
+      throw new HiveError('INVALID_REQUEST', 'Assistant Builder tool called outside its owned Agent')
     }
   }
 

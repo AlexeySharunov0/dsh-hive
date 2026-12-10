@@ -212,12 +212,12 @@ describe('projectConversation', () => {
       }),
       event(3, 'user/message', {
         id: 'relay-1', role: 'user',
-        source: { kind: 'agent-team', plugin: 'dsh-agent-team', form: 'relay' },
+        source: { kind: 'dsh-hive', plugin: 'dsh-dsh-hive', form: 'relay' },
         content: [{ type: 'text', text: 'Leader 分配的任务' }],
       }),
       event(4, 'user/message', {
         id: 'legacy-relay', role: 'user',
-        source: { kind: 'plugin', plugin: 'dsh-agent-team', form: 'relay' },
+        source: { kind: 'plugin', plugin: 'dsh-dsh-hive', form: 'relay' },
         content: [{ type: 'text', text: '旧版持久化转发的任务' }],
       }),
       event(5, 'user/message', {
@@ -241,7 +241,7 @@ describe('projectConversation', () => {
     const projected = projectConversation([
       event(0, 'user/message', {
         id: 'relay-1', role: 'user',
-        source: { kind: 'agent-team', plugin: 'dsh-agent-team', form: 'relay' },
+        source: { kind: 'dsh-hive', plugin: 'dsh-dsh-hive', form: 'relay' },
         content: [{ type: 'text', text: '[Team message from Coder]\nParser implemented.' }],
       }),
     ], 240, {

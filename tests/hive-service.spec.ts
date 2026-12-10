@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Config } from '../src/config.js'
-import { AgentTeamError } from '../src/domain/errors.js'
+import { HiveError } from '../src/domain/errors.js'
 import type {
   AssistantTemplate,
   Operation,
@@ -12,8 +12,8 @@ import type {
   TeamAggregate,
   TeamMessage,
 } from '../src/domain/types.js'
-import { AgentTeamService } from '../src/service/agent-team-service.js'
-import type { AgentTeamStore } from '../src/storage/store.js'
+import { HiveService } from '../src/service/hive-service.js'
+import type { HiveStore } from '../src/storage/store.js'
 import { TeamRuntime } from '../src/runtime/team-runtime.js'
 import type { TeamCommandHandler } from '../src/runtime/team-command-handler.js'
 import type { TeamMessageDispatcher } from '../src/runtime/team-message-dispatcher.js'
@@ -30,7 +30,7 @@ const config: Config = {
   assistantBuilderPermissionPresetId: '',
 }
 
-describe('AgentTeamService', () => {
+describe('HiveService', () => {
   it('announces model directory changes so open selectors refresh', () => {
     const { ctx, service } = createHarness()
     const listener = vi.fn()
@@ -46,7 +46,7 @@ describe('AgentTeamService', () => {
   })
 
   it('reuses identical uploads and only renames same-name files with different content', async () => {
-    const workspacePath = await mkdtemp(join(tmpdir(), 'agent-team-upload-'))
+    const workspacePath = await mkdtemp(join(tmpdir(), 'dsh-hive-upload-'))
     try {
       const { service } = createHarness(workspacePath)
       const assistant = await service.createAssistant(assistantInput())
@@ -64,9 +64,9 @@ describe('AgentTeamService', () => {
       const changed = await service.uploadWorkspaceFile(team.id, '../notes.txt', changedBytes)
       const changedDuplicate = await service.uploadWorkspaceFile(team.id, '../notes.txt', changedBytes)
 
-      expect(first).toEqual({ name: 'notes.txt', path: '.agent-team/uploads/notes.txt', bytes: 5 })
+      expect(first).toEqual({ name: 'notes.txt', path: '.dsh-hive/uploads/notes.txt', bytes: 5 })
       expect(duplicate).toEqual(first)
-      expect(changed).toEqual({ name: 'notes (1).txt', path: '.agent-team/uploads/notes (1).txt', bytes: 7 })
+      expect(changed).toEqual({ name: 'notes (1).txt', path: '.dsh-hive/uploads/notes (1).txt', bytes: 7 })
       expect(changedDuplicate).toEqual(changed)
       await expect(readFile(join(workspacePath, first.path), 'utf8')).resolves.toBe('hello')
       await expect(readFile(join(workspacePath, changed.path), 'utf8')).resolves.toBe('changed')
@@ -115,7 +115,7 @@ describe('AgentTeamService', () => {
     const { service, store } = createHarness()
     const conversation = {
       schemaVersion: 1 as const,
-      sessionId: 'agent-team:assistant-builder',
+      sessionId: 'dsh-hive:assistant-builder',
       status: 'idle' as const,
       throughSeq: -1,
       nodes: [],
@@ -583,12 +583,12 @@ describe('AgentTeamService', () => {
     expect(ensureMemberOnline).toHaveBeenCalledOnce()
     expect(leaderAgent.followup).toHaveBeenCalledOnce()
     expect(leaderAgent.followup.mock.calls[0]?.[0]).toMatchObject({
-      source: { kind: 'agent-team', plugin: 'dsh-agent-team', form: 'relay' },
+      source: { kind: 'dsh-hive', plugin: 'dsh-dsh-hive', form: 'relay' },
       content: [{ type: 'text', text: expect.stringContaining(member.id) }],
     })
     expect(Object.keys(added.outbox)).toHaveLength(0)
     expect(service.listMessages(team.id).items).toContainEqual(expect.objectContaining({
-      sender: { kind: 'system', id: 'dsh-agent-team' },
+      sender: { kind: 'system', id: 'dsh-dsh-hive' },
       recipient: { kind: 'leader', slotId: leader.id },
       type: 'system',
       deliveryState: 'delivered',
@@ -752,12 +752,12 @@ describe('AgentTeamService', () => {
     expect(leaderAgent.followup).toHaveBeenCalledOnce()
     expect(leaderAgent.followup.mock.calls[0]?.[0]).toMatchObject({
       role: 'user',
-      source: { kind: 'agent-team', plugin: 'dsh-agent-team', form: 'relay' },
+      source: { kind: 'dsh-hive', plugin: 'dsh-dsh-hive', form: 'relay' },
       content: [{ type: 'text', text: expect.stringContaining(member.id) }],
     })
     expect(Object.keys(removed.outbox)).toHaveLength(0)
     expect(service.listMessages(team.id).items).toContainEqual(expect.objectContaining({
-      sender: { kind: 'system', id: 'dsh-agent-team' },
+      sender: { kind: 'system', id: 'dsh-dsh-hive' },
       recipient: { kind: 'leader', slotId: leader.id },
       type: 'system',
       deliveryState: 'delivered',
@@ -843,9 +843,9 @@ describe('AgentTeamService', () => {
   })
 })
 
-function createHarness(workspacePath = '/tmp/agent-team-workspace'): {
+function createHarness(workspacePath = '/tmp/dsh-hive-workspace'): {
   ctx: Context
-  service: AgentTeamService
+  service: HiveService
   store: MemoryStore
   permissionSet: ReturnType<typeof vi.fn>
 } {
@@ -925,7 +925,7 @@ function createHarness(workspacePath = '/tmp/agent-team-workspace'): {
     list: () => [workspace],
   } as never)
   const store = new MemoryStore()
-  return { ctx, service: new AgentTeamService(ctx, config, store), store, permissionSet }
+  return { ctx, service: new HiveService(ctx, config, store), store, permissionSet }
 }
 
 interface FakeAgent {
@@ -985,7 +985,7 @@ function assistantInput() {
   }
 }
 
-class MemoryStore implements AgentTeamStore {
+class MemoryStore implements HiveStore {
   private assistants = new Map<string, AssistantTemplate>()
   private teams = new Map<string, TeamAggregate>()
   private messages = new Map<string, TeamMessage>()
@@ -1027,7 +1027,7 @@ class MemoryStore implements AgentTeamStore {
 
 async function updateMap<T>(map: Map<string, T>, id: string, update: (current: T) => T): Promise<T> {
   const current = map.get(id)
-  if (current === undefined) throw new AgentTeamError('INVALID_REQUEST', `Unknown record '${id}'`)
+  if (current === undefined) throw new HiveError('INVALID_REQUEST', `Unknown record '${id}'`)
   const next = update(current)
   map.set(id, next)
   return next

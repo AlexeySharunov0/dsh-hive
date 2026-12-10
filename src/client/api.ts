@@ -1,28 +1,28 @@
 import {
-  AGENT_TEAM_API_PATH,
-  AGENT_TEAM_EVENTS_PATH,
-  AGENT_TEAM_UPLOAD_PATH,
-  type AgentTeamMethod,
-  type AgentTeamPayload,
-  type AgentTeamResponse,
-  type AgentTeamResult,
+  HIVE_API_PATH,
+  HIVE_EVENTS_PATH,
+  HIVE_UPLOAD_PATH,
+  type HiveMethod,
+  type HivePayload,
+  type HiveResponse,
+  type HiveResult,
   type AssistantBuilderConversationView,
   type MemberConversationView,
   type WorkspaceUploadView,
 } from '../transport/contracts.js'
 
-export async function callAgentTeam<M extends AgentTeamMethod>(
+export async function callHive<M extends HiveMethod>(
   method: M,
-  ...args: AgentTeamPayload<M> extends undefined
+  ...args: HivePayload<M> extends undefined
     ? [payload?: undefined, expectedRevision?: number]
-    : [payload: AgentTeamPayload<M>, expectedRevision?: number]
-): Promise<AgentTeamResult<M>> {
+    : [payload: HivePayload<M>, expectedRevision?: number]
+): Promise<HiveResult<M>> {
   const [payload, expectedRevision] = args
   const controller = new AbortController()
   const timeoutMs = method === 'team.reset' || method === 'team.dissolve' ? 60_000 : 10_000
   const timeout = setTimeout(() => { controller.abort() }, timeoutMs)
   try {
-    const response = await fetch(AGENT_TEAM_API_PATH, {
+    const response = await fetch(HIVE_API_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
@@ -33,13 +33,13 @@ export async function callAgentTeam<M extends AgentTeamMethod>(
         ...(expectedRevision === undefined ? {} : { expectedRevision }),
       }),
     })
-    const body = await response.json() as AgentTeamResponse
+    const body = await response.json() as HiveResponse
     if (!body.ok) {
       const error = new Error(body.error.message)
       Object.assign(error, { code: body.error.code, details: body.error.details })
       throw error
     }
-    return body.value as AgentTeamResult<M>
+    return body.value as HiveResult<M>
   } catch (error) {
     if (controller.signal.aborted) throw new Error(`请求超时：${method}`)
     throw error
@@ -48,12 +48,12 @@ export async function callAgentTeam<M extends AgentTeamMethod>(
   }
 }
 
-export async function uploadAgentTeamFile(teamId: string, file: File): Promise<WorkspaceUploadView> {
+export async function uploadHiveFile(teamId: string, file: File): Promise<WorkspaceUploadView> {
   const controller = new AbortController()
   const timeout = setTimeout(() => { controller.abort() }, 120_000)
   const requestId = crypto.randomUUID()
   try {
-    const response = await fetch(`${AGENT_TEAM_UPLOAD_PATH}?teamId=${encodeURIComponent(teamId)}`, {
+    const response = await fetch(`${HIVE_UPLOAD_PATH}?teamId=${encodeURIComponent(teamId)}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/octet-stream',
@@ -63,7 +63,7 @@ export async function uploadAgentTeamFile(teamId: string, file: File): Promise<W
       signal: controller.signal,
       body: file,
     })
-    const body = await response.json() as AgentTeamResponse
+    const body = await response.json() as HiveResponse
     if (!body.ok) {
       const error = new Error(body.error.message)
       Object.assign(error, { code: body.error.code, details: body.error.details })
@@ -110,7 +110,7 @@ let sharedEventSource: EventSource | undefined
 
 function eventSource(): EventSource {
   if (sharedEventSource !== undefined) return sharedEventSource
-  const source = new EventSource(AGENT_TEAM_EVENTS_PATH)
+  const source = new EventSource(HIVE_EVENTS_PATH)
   source.addEventListener('change', () => {
     for (const subscription of changeSubscriptions) subscription.onChange()
   })
@@ -174,7 +174,7 @@ function releaseEventSourceIfUnused(): void {
   sharedEventSource = undefined
 }
 
-export function subscribeAgentTeamWorkspace(
+export function subscribeHiveWorkspace(
   teamId: string,
   onChange: () => void,
   onError: () => void,
@@ -188,7 +188,7 @@ export function subscribeAgentTeamWorkspace(
   }
 }
 
-export function subscribeAgentTeam(onChange: () => void, onError: () => void): () => void {
+export function subscribeHive(onChange: () => void, onError: () => void): () => void {
   const subscription: ChangeSubscription = { onChange, onError }
   changeSubscriptions.add(subscription)
   eventSource()
@@ -198,7 +198,7 @@ export function subscribeAgentTeam(onChange: () => void, onError: () => void): (
   }
 }
 
-export function subscribeAgentTeamConversation(
+export function subscribeHiveConversation(
   teamId: string,
   onChange: (conversation?: MemberConversationView) => void,
   onError: () => void,

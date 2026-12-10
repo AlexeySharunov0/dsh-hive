@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { Context } from '@deepseek-ai/cordis'
 import type { TeamAggregate } from '../src/domain/types.js'
-import type { AgentTeamStore } from '../src/storage/store.js'
+import type { HiveStore } from '../src/storage/store.js'
 import { WorkspaceService } from '../src/service/workspace-service.js'
 
 const temporaryDirectories: string[] = []
@@ -15,7 +15,7 @@ afterEach(async () => {
 
 describe('WorkspaceService search', () => {
   it('finds ranked files recursively and skips dependency directories', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'agent-team-workspace-search-'))
+    const root = await mkdtemp(join(tmpdir(), 'dsh-hive-workspace-search-'))
     temporaryDirectories.push(root)
     await mkdir(join(root, 'src', 'components'), { recursive: true })
     await mkdir(join(root, 'node_modules', 'hidden'), { recursive: true })
@@ -24,7 +24,7 @@ describe('WorkspaceService search', () => {
     await writeFile(join(root, 'node_modules', 'hidden', 'main.ts'), '')
 
     const team = { id: 'team-1', workspaceId: 'workspace-1', workspacePath: root } as TeamAggregate
-    const store = { getTeam: () => team, listTeams: () => [] } as unknown as AgentTeamStore
+    const store = { getTeam: () => team, listTeams: () => [] } as unknown as HiveStore
     const ctx = {
       workspaceRegistry: {
         get: () => ({ path: root, status: async () => 'ok' }),

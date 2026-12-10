@@ -38,7 +38,7 @@ describe('Workspace Git status', () => {
   })
 
   it('detects a Git root and returns its current changes', async () => {
-    const workspacePath = await mkdtemp(join(tmpdir(), 'agent-team-git-'))
+    const workspacePath = await mkdtemp(join(tmpdir(), 'dsh-hive-git-'))
     try {
       await expect(readWorkspaceGitStatus(workspacePath)).resolves.toEqual({
         state: 'not-repository',
@@ -69,15 +69,15 @@ describe('Workspace Git status', () => {
   })
 
   it('returns staged, unstaged, and untracked unified patches', async () => {
-    const workspacePath = await mkdtemp(join(tmpdir(), 'agent-team-diff-'))
+    const workspacePath = await mkdtemp(join(tmpdir(), 'dsh-hive-diff-'))
     try {
       await execFileAsync('git', ['init', workspacePath])
       await writeFile(join(workspacePath, 'tracked.txt'), 'first\n', 'utf8')
       await execFileAsync('git', ['-C', workspacePath, 'add', 'tracked.txt'])
       await execFileAsync('git', [
         '-C', workspacePath,
-        '-c', 'user.name=Agent Team',
-        '-c', 'user.email=agent-team@example.invalid',
+        '-c', 'user.name=Hive',
+        '-c', 'user.email=dsh-hive@example.invalid',
         'commit', '-m', 'initial',
       ])
 

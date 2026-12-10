@@ -6,9 +6,9 @@ import type {
   TeamAggregate,
   TeamMessage,
 } from '../domain/types.js'
-import { agentTeamDomainSpec } from './domain.js'
+import { hiveDomainSpec } from './domain.js'
 
-export interface AgentTeamStore {
+export interface HiveStore {
   getAssistant(id: string): AssistantTemplate | undefined
   listAssistants(): AssistantTemplate[]
   putAssistant(value: AssistantTemplate): Promise<void>
@@ -36,14 +36,14 @@ export interface AgentTeamStore {
   deleteOperation(id: string): Promise<boolean>
 }
 
-export class DomainAgentTeamStore implements AgentTeamStore {
+export class DomainHiveStore implements HiveStore {
   private readonly assistants: KvTable<string, AssistantTemplate>
   private readonly teams: KvTable<string, TeamAggregate>
   private readonly messages: KvTable<string, TeamMessage>
   private readonly activities: KvTable<string, TeamActivity>
   private readonly operations: KvTable<string, Operation>
 
-  constructor(readonly domain: Domain<typeof agentTeamDomainSpec>) {
+  constructor(readonly domain: Domain<typeof hiveDomainSpec>) {
     this.assistants = domain.table('assistants')
     this.teams = domain.table('teams')
     this.messages = domain.table('messages')

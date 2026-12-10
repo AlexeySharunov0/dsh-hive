@@ -35,7 +35,7 @@ export function registerTeamTools(
 ): void {
   agentCtx.tools.register(defineTool({
     name: 'team_get_task_board',
-    description: 'Read the current shared task board for this Agent Team.',
+    description: 'Read the current shared task board for this Hive.',
     parameters: {},
     output: {
       schema: { type: 'object', additionalProperties: true },
@@ -111,7 +111,7 @@ export function registerTeamTools(
   }))
   agentCtx.tools.register(defineTool({
     name: 'team_send_message',
-    description: 'Send a message to another member in this Agent Team and wake that member.',
+    description: 'Send a message to another member in this Hive and wake that member.',
     parameters: {
       recipientSlotId: { type: 'string', required: true, description: 'Recipient member slot id.' },
       content: { type: 'string', required: true, description: 'Message content.' },

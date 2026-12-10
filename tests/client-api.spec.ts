@@ -34,7 +34,7 @@ class FakeEventSource {
   }
 }
 
-describe('Agent Team client event hub', () => {
+describe('Hive client event hub', () => {
   beforeEach(() => {
     vi.resetModules()
     FakeEventSource.instances = []
@@ -43,9 +43,9 @@ describe('Agent Team client event hub', () => {
 
   it('shares one EventSource across list and conversation subscribers', async () => {
     const {
-      subscribeAgentTeam,
-      subscribeAgentTeamConversation,
-      subscribeAgentTeamWorkspace,
+      subscribeHive,
+      subscribeHiveConversation,
+      subscribeHiveWorkspace,
       subscribeAssistantBuilderConversation,
     } = await import('../src/client/api.js')
     const listChange = vi.fn()
@@ -54,15 +54,15 @@ describe('Agent Team client event hub', () => {
     const workspaceChange = vi.fn()
     const opened = vi.fn()
 
-    const unsubscribeList = subscribeAgentTeam(listChange, vi.fn())
-    const unsubscribeConversation = subscribeAgentTeamConversation(
+    const unsubscribeList = subscribeHive(listChange, vi.fn())
+    const unsubscribeConversation = subscribeHiveConversation(
       'team-1',
       conversationChange,
       vi.fn(),
       opened,
     )
     const unsubscribeBuilder = subscribeAssistantBuilderConversation(builderChange, vi.fn())
-    const unsubscribeWorkspace = subscribeAgentTeamWorkspace('team-1', workspaceChange, vi.fn())
+    const unsubscribeWorkspace = subscribeHiveWorkspace('team-1', workspaceChange, vi.fn())
 
     expect(FakeEventSource.instances).toHaveLength(1)
     const source = FakeEventSource.instances[0]!
@@ -75,7 +75,7 @@ describe('Agent Team client event hub', () => {
     source.emit('assistant-builder-conversation', {
       assistantBuilderConversation: {
         schemaVersion: 1,
-        sessionId: 'agent-team:assistant-builder',
+        sessionId: 'dsh-hive:assistant-builder',
         status: 'running',
         throughSeq: 4,
         nodes: [],
@@ -87,7 +87,7 @@ describe('Agent Team client event hub', () => {
     expect(listChange).toHaveBeenCalledOnce()
     expect(conversationChange).toHaveBeenCalledWith(expect.objectContaining({ slotId: 'slot-1' }))
     expect(builderChange).toHaveBeenCalledWith(expect.objectContaining({
-      sessionId: 'agent-team:assistant-builder',
+      sessionId: 'dsh-hive:assistant-builder',
     }))
     expect(workspaceChange).toHaveBeenCalledOnce()
 
@@ -102,7 +102,7 @@ describe('Agent Team client event hub', () => {
   })
 })
 
-describe('Agent Team client requests', () => {
+describe('Hive client requests', () => {
   beforeEach(() => {
     vi.resetModules()
   })
@@ -113,9 +113,9 @@ describe('Agent Team client requests', () => {
     }))
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('crypto', { randomUUID: () => 'request-1' })
-    const { callAgentTeam } = await import('../src/client/api.js')
+    const { callHive } = await import('../src/client/api.js')
 
-    await callAgentTeam('skill.catalog', { agentPresetId: 'standard' })
+    await callHive('skill.catalog', { agentPresetId: 'standard' })
 
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1].body))).toMatchObject({
       method: 'skill.catalog',
@@ -129,9 +129,9 @@ describe('Agent Team client requests', () => {
     }))
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('crypto', { randomUUID: () => 'request-1' })
-    const { callAgentTeam } = await import('../src/client/api.js')
+    const { callHive } = await import('../src/client/api.js')
 
-    await callAgentTeam('team.interaction.respond', {
+    await callHive('team.interaction.respond', {
       teamId: 'team-1',
       slotId: 'slot-1',
       interactionId: 'question:rpc-1',
@@ -160,19 +160,19 @@ describe('Agent Team client requests', () => {
       json: async () => ({
         requestId: 'request-1',
         ok: true,
-        value: { name: 'notes.txt', path: '.agent-team/uploads/notes.txt', bytes: 5 },
+        value: { name: 'notes.txt', path: '.dsh-hive/uploads/notes.txt', bytes: 5 },
       }),
     }))
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('crypto', { randomUUID: () => 'request-1' })
-    const { uploadAgentTeamFile } = await import('../src/client/api.js')
+    const { uploadHiveFile } = await import('../src/client/api.js')
     const file = { name: '会议 notes.txt' } as File
 
-    await expect(uploadAgentTeamFile('team-1', file)).resolves.toMatchObject({
-      path: '.agent-team/uploads/notes.txt',
+    await expect(uploadHiveFile('team-1', file)).resolves.toMatchObject({
+      path: '.dsh-hive/uploads/notes.txt',
     })
 
-    expect(fetch).toHaveBeenCalledWith('/agent-team/upload?teamId=team-1', expect.objectContaining({
+    expect(fetch).toHaveBeenCalledWith('/dsh-hive/upload?teamId=team-1', expect.objectContaining({
       method: 'POST',
       body: file,
       headers: expect.objectContaining({
@@ -188,9 +188,9 @@ describe('Agent Team client requests', () => {
     }))
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('crypto', { randomUUID: () => 'request-1' })
-    const { callAgentTeam } = await import('../src/client/api.js')
+    const { callHive } = await import('../src/client/api.js')
 
-    await callAgentTeam('mcp.catalog', { agentPresetId: 'standard' })
+    await callHive('mcp.catalog', { agentPresetId: 'standard' })
 
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1].body))).toMatchObject({
       method: 'mcp.catalog',
@@ -204,17 +204,17 @@ describe('Agent Team client requests', () => {
     }))
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('crypto', { randomUUID: () => 'request-1' })
-    const { callAgentTeam } = await import('../src/client/api.js')
+    const { callHive } = await import('../src/client/api.js')
 
-    await callAgentTeam('assistant.builder.send', {
-      sessionId: 'agent-team:assistant-builder:conversation-1',
+    await callHive('assistant.builder.send', {
+      sessionId: 'dsh-hive:assistant-builder:conversation-1',
       content: 'Create a reviewer',
     })
 
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1].body))).toMatchObject({
       method: 'assistant.builder.send',
       payload: {
-        sessionId: 'agent-team:assistant-builder:conversation-1',
+        sessionId: 'dsh-hive:assistant-builder:conversation-1',
         content: 'Create a reviewer',
       },
     })
@@ -226,10 +226,10 @@ describe('Agent Team client requests', () => {
     }))
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('crypto', { randomUUID: () => 'request-1' })
-    const { callAgentTeam } = await import('../src/client/api.js')
+    const { callHive } = await import('../src/client/api.js')
 
-    await callAgentTeam('assistant.builder.interaction.respond', {
-      sessionId: 'agent-team:assistant-builder:conversation-1',
+    await callHive('assistant.builder.interaction.respond', {
+      sessionId: 'dsh-hive:assistant-builder:conversation-1',
       interactionId: 'question:question-rpc-1',
       response: {
         kind: 'question',
@@ -240,7 +240,7 @@ describe('Agent Team client requests', () => {
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1].body))).toMatchObject({
       method: 'assistant.builder.interaction.respond',
       payload: {
-        sessionId: 'agent-team:assistant-builder:conversation-1',
+        sessionId: 'dsh-hive:assistant-builder:conversation-1',
         interactionId: 'question:question-rpc-1',
       },
     })
@@ -252,9 +252,9 @@ describe('Agent Team client requests', () => {
     }))
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('crypto', { randomUUID: () => 'request-1' })
-    const { callAgentTeam } = await import('../src/client/api.js')
+    const { callHive } = await import('../src/client/api.js')
 
-    await callAgentTeam('assistant.builder.start', {
+    await callHive('assistant.builder.start', {
       provider: 'deepseek',
       model: 'reasoner',
       content: 'Create a reviewer',
@@ -276,15 +276,15 @@ describe('Agent Team client requests', () => {
     }))
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('crypto', { randomUUID: () => 'request-1' })
-    const { callAgentTeam } = await import('../src/client/api.js')
+    const { callHive } = await import('../src/client/api.js')
 
-    await callAgentTeam('assistant.builder.archive', {
-      sessionId: 'agent-team:assistant-builder:conversation-1',
+    await callHive('assistant.builder.archive', {
+      sessionId: 'dsh-hive:assistant-builder:conversation-1',
     })
 
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1].body))).toMatchObject({
       method: 'assistant.builder.archive',
-      payload: { sessionId: 'agent-team:assistant-builder:conversation-1' },
+      payload: { sessionId: 'dsh-hive:assistant-builder:conversation-1' },
     })
   })
 
@@ -294,9 +294,9 @@ describe('Agent Team client requests', () => {
     }))
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('crypto', { randomUUID: () => 'request-1' })
-    const { callAgentTeam } = await import('../src/client/api.js')
+    const { callHive } = await import('../src/client/api.js')
 
-    await callAgentTeam('assistant.update', {
+    await callHive('assistant.update', {
       id: 'assistant-1',
       value: { name: 'Updated Assistant' },
     }, 3)

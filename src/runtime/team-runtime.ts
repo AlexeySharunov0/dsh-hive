@@ -13,14 +13,14 @@ import type {} from '@deepseek-ai/dsh-session-persistence'
 import { isModelInvocable, isUserInvocable } from '@deepseek-ai/dsh-skill'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import type { Config } from '../config.js'
-import { AgentTeamError } from '../domain/errors.js'
+import { HiveError } from '../domain/errors.js'
 import { mcpServerFromToolName } from '../domain/mcp.js'
 import type {
   TeamAggregate,
   TeamMemberSlot,
   TeamMessage,
 } from '../domain/types.js'
-import type { AgentTeamService } from '../service/agent-team-service.js'
+import type { HiveService } from '../service/hive-service.js'
 import type {
   InteractionResponseInput,
   MemberConversationView,
@@ -64,7 +64,7 @@ export class TeamRuntime {
   constructor(
     private readonly ctx: Context,
     private readonly config: Config,
-    private readonly service: AgentTeamService,
+    private readonly service: HiveService,
   ) {
     this.messages = new TeamMessageDispatcher(service, {
       resolveAgent: sessionId => this.requireOwned(sessionId).handle.agent,
@@ -82,7 +82,7 @@ export class TeamRuntime {
       const owned = this.owned.get(String(agent.id))
       if (owned === undefined) return
       void this.setMemberRuntimeState(owned.teamId, owned.slotId, status)
-        .catch(error => this.ctx.logger.warn('agent-team: failed to persist agent status', error))
+        .catch(error => this.ctx.logger.warn('dsh-hive: failed to persist agent status', error))
     })
     this.disposeConversationListener = ctx.on('session/event', (session) => {
       this.scheduleConversationPublish(String(session.id))
@@ -107,7 +107,7 @@ export class TeamRuntime {
       try {
         this.publishOwnedConversation(sessionId)
       } catch (error) {
-        this.ctx.logger.warn('agent-team: failed to publish conversation update', error)
+        this.ctx.logger.warn('dsh-hive: failed to publish conversation update', error)
       }
     }, 48)
     this.conversationPublishes.set(sessionId, timer)
@@ -150,9 +150,9 @@ export class TeamRuntime {
 
   async stopMember(teamId: string, slotId: string): Promise<void> {
     const team = this.service.getTeam(teamId)
-    if (team.state !== 'active') throw new AgentTeamError('TEAM_NOT_ACTIVE', `Team '${team.name}' is not active`)
+    if (team.state !== 'active') throw new HiveError('TEAM_NOT_ACTIVE', `Team '${team.name}' is not active`)
     const member = team.members[slotId]
-    if (member === undefined) throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+    if (member === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
     const owned = this.requireOwned(member.sessionId)
     owned.handle.agent.cancel({ kind: 'user' })
     await owned.handle.agent.whenIdle()
@@ -176,10 +176,10 @@ export class TeamRuntime {
   ): Promise<void> {
     const team = this.service.getTeam(teamId)
     const member = team.members[slotId]
-    if (member === undefined) throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+    if (member === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
     const owned = this.owned.get(member.sessionId)
     if (owned === undefined || owned.teamId !== teamId || owned.slotId !== slotId) {
-      throw new AgentTeamError('INTERACTION_NOT_FOUND', '该交互请求不属于指定的团队成员')
+      throw new HiveError('INTERACTION_NOT_FOUND', '该交互请求不属于指定的团队成员')
     }
     await this.interactions.respond(member.sessionId, interactionId, response)
   }
@@ -192,13 +192,13 @@ export class TeamRuntime {
     return this.exclusive(teamId, async () => {
       const team = this.service.getTeam(teamId)
       if (team.state !== 'active' && team.state !== 'error') {
-        throw new AgentTeamError(
+        throw new HiveError(
           'TEAM_NOT_ACTIVE',
           `Cannot change member permission while team is '${team.state}'`,
         )
       }
       const member = team.members[slotId]
-      if (member === undefined) throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+      if (member === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
       const owned = this.requireOwned(member.sessionId)
       const previous = member.permissionPresetId
       this.ctx.permissionPresets.set(owned.handle.agent.session, permissionPresetId)
@@ -229,13 +229,13 @@ export class TeamRuntime {
     return this.exclusive(teamId, async () => {
       const team = this.service.getTeam(teamId)
       if (team.state !== 'active' && team.state !== 'error') {
-        throw new AgentTeamError(
+        throw new HiveError(
           'TEAM_NOT_ACTIVE',
           `Cannot change member reasoning while team is '${team.state}'`,
         )
       }
       const member = team.members[slotId]
-      if (member === undefined) throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+      if (member === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
       const owned = this.requireOwned(member.sessionId)
       const previous = owned.modelSelection.current
       owned.modelSelection.current = {
@@ -291,14 +291,14 @@ export class TeamRuntime {
     return this.exclusive(teamId, async () => {
       const team = this.service.getTeam(teamId)
       const member = team.members[slotId]
-      if (member === undefined) throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+      if (member === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
       const materialized = new Set((await this.ctx.sessionPersistence.list()).map(snapshot => String(snapshot.header.id)))
       try {
         await this.ensureMemberOnline(team, member, materialized.has(member.sessionId))
         const current = this.service.getTeam(teamId)
         const readyMember = current.members[slotId]
         if (readyMember === undefined) {
-          throw new AgentTeamError('MEMBER_NOT_FOUND', `Member '${slotId}' disappeared during activation`)
+          throw new HiveError('MEMBER_NOT_FOUND', `Member '${slotId}' disappeared during activation`)
         }
         const notice = systemTeamMessage({
           team: current,
@@ -329,17 +329,17 @@ export class TeamRuntime {
     return this.exclusive(teamId, async () => {
       const team = this.service.getTeam(teamId)
       if (team.state !== 'active' && team.state !== 'error') {
-        throw new AgentTeamError('TEAM_NOT_ACTIVE', `Cannot remove a runtime member while team is '${team.state}'`)
+        throw new HiveError('TEAM_NOT_ACTIVE', `Cannot remove a runtime member while team is '${team.state}'`)
       }
       const member = team.members[slotId]
-      if (member === undefined) throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+      if (member === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
       if (slotId === team.leaderSlotId) {
-        throw new AgentTeamError('MEMBER_IS_LEADER', 'Choose a successor before removing the current leader')
+        throw new HiveError('MEMBER_IS_LEADER', 'Choose a successor before removing the current leader')
       }
       const openTasks = Object.values(team.tasks).filter(task =>
         task.ownerSlotId === slotId && !['completed', 'failed', 'cancelled'].includes(task.status))
       if (openTasks.length > 0) {
-        throw new AgentTeamError('MEMBER_BUSY', 'Resolve this member’s open tasks before removal', {
+        throw new HiveError('MEMBER_BUSY', 'Resolve this member’s open tasks before removal', {
           taskIds: openTasks.map(task => task.id),
         })
       }
@@ -347,7 +347,7 @@ export class TeamRuntime {
       const owned = this.owned.get(member.sessionId)
       const sessionId = SessionId(member.sessionId)
       if (owned === undefined && this.ctx.agents.get(sessionId) !== undefined) {
-        throw new AgentTeamError(
+        throw new HiveError(
           'AGENT_HANDLE_OWNERSHIP_CONFLICT',
           `Session '${member.sessionId}' is live without this plugin's AgentHandle`,
         )
@@ -400,19 +400,19 @@ export class TeamRuntime {
     return this.exclusive(teamId, async () => {
       const team = this.service.getTeam(teamId)
       if (!['draft', 'active', 'error'].includes(team.state)) {
-        throw new AgentTeamError('TEAM_NOT_ACTIVE', `Cannot reset team in state '${team.state}'`)
+        throw new HiveError('TEAM_NOT_ACTIVE', `Cannot reset team in state '${team.state}'`)
       }
 
       const workspace = this.ctx.workspaceRegistry.get(WorkspaceId(team.workspaceId))
       if (workspace === undefined || await workspace.status() !== 'ok' || workspace.path !== team.workspacePath) {
-        throw new AgentTeamError('WORKSPACE_UNAVAILABLE', `Workspace '${team.workspaceId}' is unavailable or changed`)
+        throw new HiveError('WORKSPACE_UNAVAILABLE', `Workspace '${team.workspaceId}' is unavailable or changed`)
       }
 
       const members = Object.values(team.members)
       for (const member of members) {
         const sessionId = SessionId(member.sessionId)
         if (this.owned.get(member.sessionId) === undefined && this.ctx.agents.get(sessionId) !== undefined) {
-          throw new AgentTeamError(
+          throw new HiveError(
             'AGENT_HANDLE_OWNERSHIP_CONFLICT',
             `Session '${member.sessionId}' is live without this plugin's AgentHandle`,
           )
@@ -431,7 +431,7 @@ export class TeamRuntime {
         try {
           await this.ctx.sessions.flush(entry.owned.handle.agent.session)
         } catch (error) {
-          this.ctx.logger.warn(`agent-team: old session flush failed during reset for ${entry.member.sessionId}`, error)
+          this.ctx.logger.warn(`dsh-hive: old session flush failed during reset for ${entry.member.sessionId}`, error)
         }
         this.owned.delete(entry.member.sessionId)
         this.interactions.forget(entry.member.sessionId)
@@ -441,7 +441,7 @@ export class TeamRuntime {
         try {
           await workspace.detachSession(SessionId(member.sessionId))
         } catch (error) {
-          this.ctx.logger.warn(`agent-team: old workspace session detach failed during reset for ${member.sessionId}`, error)
+          this.ctx.logger.warn(`dsh-hive: old workspace session detach failed during reset for ${member.sessionId}`, error)
         }
       }
 
@@ -472,7 +472,7 @@ export class TeamRuntime {
             },
           members: mapMembers(current, member => ({
             ...member,
-            sessionId: `agent-team:${randomUUID()}`,
+            sessionId: `dsh-hive:${randomUUID()}`,
             desiredState: current.state === 'draft' ? 'offline' : 'online',
             lastRuntimeState: shouldRestart ? 'starting' : 'offline',
           })),
@@ -504,7 +504,7 @@ export class TeamRuntime {
       for (const member of members) {
         const sessionId = SessionId(member.sessionId)
         if (this.owned.get(member.sessionId) === undefined && this.ctx.agents.get(sessionId) !== undefined) {
-          throw new AgentTeamError(
+          throw new HiveError(
             'AGENT_HANDLE_OWNERSHIP_CONFLICT',
             `Session '${member.sessionId}' is live without this plugin's AgentHandle`,
           )
@@ -533,7 +533,7 @@ export class TeamRuntime {
           try {
             await this.ctx.sessions.flush(entry.owned.handle.agent.session)
           } catch (error) {
-            this.ctx.logger.warn(`agent-team: final session flush failed during dissolution for ${entry.member.sessionId}`, error)
+            this.ctx.logger.warn(`dsh-hive: final session flush failed during dissolution for ${entry.member.sessionId}`, error)
           }
           await entry.owned.handle.dispose()
           this.owned.delete(entry.member.sessionId)
@@ -562,11 +562,11 @@ export class TeamRuntime {
             message,
           )
         } catch (updateError) {
-          this.ctx.logger.warn(`agent-team: failed to persist blocked dissolution for ${teamId}`, updateError)
+          this.ctx.logger.warn(`dsh-hive: failed to persist blocked dissolution for ${teamId}`, updateError)
         }
-        throw error instanceof AgentTeamError
+        throw error instanceof HiveError
           ? error
-          : new AgentTeamError(
+          : new HiveError(
             'TEAM_DELETE_FAILED',
             `团队“${team.name}”解散失败：${message}`,
             { teamId, cause: message },
@@ -583,13 +583,13 @@ export class TeamRuntime {
   ): Promise<TeamMessage> {
     const team = this.service.getTeam(teamId)
     if (team.state !== 'active') {
-      throw new AgentTeamError('TEAM_NOT_ACTIVE', `Team '${team.name}' is not active`)
+      throw new HiveError('TEAM_NOT_ACTIVE', `Team '${team.name}' is not active`)
     }
     const slotId = targetSlotId ?? team.leaderSlotId
     const target = team.members[slotId]
-    if (target === undefined) throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+    if (target === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
     if (slotId !== team.leaderSlotId && !team.directMemberChat) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Direct member chat is disabled for this team')
+      throw new HiveError('INVALID_REQUEST', 'Direct member chat is disabled for this team')
     }
     const content = requireContent(rawContent)
     const owned = this.requireOwned(target.sessionId)
@@ -638,7 +638,7 @@ export class TeamRuntime {
           )
         })
       } catch (error) {
-        this.ctx.logger.warn(`agent-team: failed to recover team ${team.id}`, error)
+        this.ctx.logger.warn(`dsh-hive: failed to recover team ${team.id}`, error)
         await this.markTeamError(team.id, error)
       }
     })
@@ -662,7 +662,7 @@ export class TeamRuntime {
       try {
         await this.ctx.sessions.flush(entry.handle.agent.session)
       } catch (error) {
-        this.ctx.logger.warn(`agent-team: session flush failed for ${entry.handle.agent.id}`, error)
+        this.ctx.logger.warn(`dsh-hive: session flush failed for ${entry.handle.agent.id}`, error)
       }
     }
     await Promise.allSettled(owned.map(entry => entry.handle.dispose()))
@@ -682,14 +682,14 @@ export class TeamRuntime {
         this.projectMemberConversation(team, member, liveSessionEvents(owned.handle.agent.session)),
       )
     } catch (error) {
-      this.ctx.logger.warn('agent-team: failed to publish interaction update', error)
+      this.ctx.logger.warn('dsh-hive: failed to publish interaction update', error)
     }
   }
 
   private async startTeamUnlocked(teamId: string): Promise<TeamAggregate> {
     const team = this.service.getTeam(teamId)
     if (team.state !== 'draft' && team.state !== 'error') {
-      throw new AgentTeamError('TEAM_NOT_ACTIVE', `Cannot start team in state '${team.state}'`)
+      throw new HiveError('TEAM_NOT_ACTIVE', `Cannot start team in state '${team.state}'`)
     }
     await this.service.updateRuntimeTeam(
       teamId,
@@ -723,7 +723,7 @@ export class TeamRuntime {
   private async ensureMembersOnline(team: TeamAggregate): Promise<void> {
     const workspace = this.ctx.workspaceRegistry.get(WorkspaceId(team.workspaceId))
     if (workspace === undefined || await workspace.status() !== 'ok' || workspace.path !== team.workspacePath) {
-      throw new AgentTeamError('WORKSPACE_UNAVAILABLE', `Workspace '${team.workspaceId}' is unavailable or changed`)
+      throw new HiveError('WORKSPACE_UNAVAILABLE', `Workspace '${team.workspaceId}' is unavailable or changed`)
     }
     const materialized = new Set((await this.ctx.sessionPersistence.list()).map(snapshot => String(snapshot.header.id)))
     await mapConcurrent(Object.values(team.members), this.config.runtimeConcurrency, async member => {
@@ -766,9 +766,9 @@ export class TeamRuntime {
         team.id,
         current => ({ ...current, state: 'ownership_conflict' }),
         'team.ownership_conflict',
-        `Session ${member.sessionId} is live but not owned by Agent Team`,
+        `Session ${member.sessionId} is live but not owned by Hive`,
       )
-      throw new AgentTeamError(
+      throw new HiveError(
         'AGENT_HANDLE_OWNERSHIP_CONFLICT',
         `Session '${member.sessionId}' is live without this plugin's AgentHandle`,
       )
@@ -789,8 +789,8 @@ export class TeamRuntime {
       const setup = async (agentCtx: Context, agent: Agent): Promise<void> => {
         await this.ctx.agentPresets.mount(agentCtx, member.assistantSnapshot.agentPresetId)
         installModelSelection(agentCtx, modelSelection)
-        const identitySection = `agent-team:identity:${member.id}`
-        const rosterSection = `agent-team:roster:${team.id}`
+        const identitySection = `dsh-hive:identity:${member.id}`
+        const rosterSection = `dsh-hive:roster:${team.id}`
         agentCtx.systemPrompt.section({
           name: identitySection,
           order: 10,
@@ -798,7 +798,7 @@ export class TeamRuntime {
             const latest = this.service.getTeam(team.id)
             const latestMember = latest.members[member.id]
             return latestMember === undefined
-              ? 'This Agent Team membership is no longer active.'
+              ? 'This Hive membership is no longer active.'
               : memberPrompt(latest, latestMember)
           },
         })
@@ -829,7 +829,7 @@ export class TeamRuntime {
         const missingMcpServers = [...selectedMcpServers]
           .filter(serverName => !availableMcpServers.has(serverName))
         if (missingMcpServers.length > 0) {
-          throw new AgentTeamError(
+          throw new HiveError(
             'MCP_REFERENCE_INVALID',
             `Member '${member.displayName}' cannot access selected MCP Server(s): ${missingMcpServers.join(', ')}`,
             { memberId: member.id, missing: missingMcpServers },
@@ -855,20 +855,20 @@ export class TeamRuntime {
           .map(skill => skill.name))
         const missing = [...selectedSkills].filter(name => !available.has(name))
         if (missing.length > 0) {
-          throw new AgentTeamError(
+          throw new HiveError(
             'SKILL_REFERENCE_INVALID',
             `Member '${member.displayName}' cannot access selected Skill(s): ${missing.join(', ')}`,
             { memberId: member.id, missing },
           )
         }
         if (selectedSkills.size > 0 && agentCtx.tools.get('skill', agent) === undefined) {
-          throw new AgentTeamError(
+          throw new HiveError(
             'SKILL_REFERENCE_INVALID',
             `Member '${member.displayName}' selected Skills, but its Agent Preset does not expose the skill loader`,
             { memberId: member.id },
           )
         }
-        const skillSelectionProvider = `agent-team-selection-${member.id}`
+        const skillSelectionProvider = `dsh-hive-selection-${member.id}`
         await registerScopedSkillProvider(agentCtx, () => ({
           name: skillSelectionProvider,
           list: async options => {
@@ -910,9 +910,9 @@ export class TeamRuntime {
         const assembly = await agentCtx.systemPrompt.assemble(assembleContextFor(agent))
         const names = new Set(assembly.sections.map(section => section.name))
         if (!names.has(identitySection) || !names.has(rosterSection)) {
-          throw new AgentTeamError(
+          throw new HiveError(
             'PRESET_PROMPT_INCOMPATIBLE',
-            `Preset '${member.assistantSnapshot.agentPresetId}' replaced Agent Team prompt sections`,
+            `Preset '${member.assistantSnapshot.agentPresetId}' replaced Hive prompt sections`,
           )
         }
       }
@@ -931,7 +931,7 @@ export class TeamRuntime {
       const workspace = this.ctx.workspaceRegistry.get(WorkspaceId(team.workspaceId))
       if (workspace === undefined) {
         await handle.dispose()
-        throw new AgentTeamError('WORKSPACE_UNAVAILABLE', 'Workspace disappeared during start')
+        throw new HiveError('WORKSPACE_UNAVAILABLE', 'Workspace disappeared during start')
       }
       try {
         await workspace.attachSession(sessionId)
@@ -951,12 +951,12 @@ export class TeamRuntime {
       this.activating.delete(member.sessionId)
       const causeMessage = error instanceof Error ? error.message : String(error)
       this.ctx.logger.warn(
-        `agent-team: member '${member.displayName}' activation failed: ${causeMessage}`,
+        `dsh-hive: member '${member.displayName}' activation failed: ${causeMessage}`,
         error,
       )
-      throw error instanceof AgentTeamError
+      throw error instanceof HiveError
         ? error
-        : new AgentTeamError(
+        : new HiveError(
           'SESSION_CREATE_FAILED',
           `成员“${member.displayName}”启动失败：${causeMessage}`,
           { memberId: member.id, cause: causeMessage },
@@ -968,18 +968,18 @@ export class TeamRuntime {
 
 
   private assertToolIdentity(agent: Agent | undefined, teamId: string, slotId: string): void {
-    if (agent === undefined) throw new AgentTeamError('INVALID_REQUEST', 'Team tool requires an Agent caller')
+    if (agent === undefined) throw new HiveError('INVALID_REQUEST', 'Team tool requires an Agent caller')
     const owned = this.owned.get(String(agent.id))
     const identity = owned ?? this.activating.get(String(agent.id))
     if (identity === undefined || identity.teamId !== teamId || identity.slotId !== slotId) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Team tool caller identity does not match its scoped member')
+      throw new HiveError('INVALID_REQUEST', 'Team tool caller identity does not match its scoped member')
     }
   }
 
   private requireOwned(sessionId: string): OwnedAgent {
     const owned = this.owned.get(sessionId)
     if (owned === undefined) {
-      throw new AgentTeamError('TEAM_NOT_ACTIVE', `Team member session '${sessionId}' is not online`)
+      throw new HiveError('TEAM_NOT_ACTIVE', `Team member session '${sessionId}' is not online`)
     }
     return owned
   }
@@ -1016,7 +1016,7 @@ export class TeamRuntime {
 
 
   private exclusive<T>(teamId: string, operation: () => Promise<T>): Promise<T> {
-    if (this.closing) return Promise.reject(new Error('Agent Team runtime is closing'))
+    if (this.closing) return Promise.reject(new Error('Hive runtime is closing'))
     const prior = this.operations.get(teamId) ?? Promise.resolve()
     const current = prior.catch(() => undefined).then(operation)
     this.operations.set(teamId, current)

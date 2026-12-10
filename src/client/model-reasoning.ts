@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ModelCapabilitiesView } from '../transport/contracts.js'
-import { callAgentTeam } from './api.js'
+import { callHive } from './api.js'
 
 export interface ModelCapabilitiesState {
   value?: ModelCapabilitiesView
@@ -18,7 +18,7 @@ export function useModelCapabilities(provider: string, model: string): ModelCapa
       return () => { active = false }
     }
     setState({ loading: true })
-    void callAgentTeam('catalog.model.get', { provider, model })
+    void callHive('catalog.model.get', { provider, model })
       .then(value => {
         if (active) setState({ value, loading: false })
       })

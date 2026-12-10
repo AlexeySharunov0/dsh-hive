@@ -1,4 +1,4 @@
-export type AgentTeamErrorCode =
+export type HiveErrorCode =
   | 'ASSISTANT_NOT_FOUND'
   | 'ASSISTANT_IN_USE'
   | 'ASSISTANT_REVISION_CONFLICT'
@@ -26,18 +26,18 @@ export type AgentTeamErrorCode =
   | 'TEAM_DELETE_FAILED'
   | 'INVALID_REQUEST'
 
-export class AgentTeamError extends Error {
+export class HiveError extends Error {
   constructor(
-    readonly code: AgentTeamErrorCode,
+    readonly code: HiveErrorCode,
     message: string,
     readonly details?: Readonly<Record<string, unknown>>,
     options?: ErrorOptions,
   ) {
     super(message, options)
-    this.name = 'AgentTeamError'
+    this.name = 'HiveError'
   }
 }
 
-export function isAgentTeamError(error: unknown): error is AgentTeamError {
-  return error instanceof AgentTeamError
+export function isHiveError(error: unknown): error is HiveError {
+  return error instanceof HiveError
 }

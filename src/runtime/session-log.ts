@@ -6,7 +6,7 @@ import type { SessionPersistence } from '@deepseek-ai/dsh-session-persistence'
  *
  * Harness 0.2.0 removed the `Session.events` accessor; `snapshotEvents()` is the
  * remaining synchronous reader of the append-only log (the same call the Harness
- * Agent Team implementation uses), and it returns a stable frozen snapshot.
+ * Hive implementation uses), and it returns a stable frozen snapshot.
  * @param session - a loaded session.
  * @returns every event of the session, inherited prefix included.
  */

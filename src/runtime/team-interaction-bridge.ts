@@ -4,7 +4,7 @@ import type { ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import type { ApprovalRequestEvent } from '@deepseek-ai/dsh-user-approval/types'
 import type { AskUserQuestionAnswer, AskUserQuestionItem } from '@deepseek-ai/dsh-user-questions'
 import type { AskUserQuestionRequestEvent } from '@deepseek-ai/dsh-user-questions/types'
-import { AgentTeamError } from '../domain/errors.js'
+import { HiveError } from '../domain/errors.js'
 import type {
   InteractionResponseInput,
   PendingInteractionView,
@@ -98,19 +98,19 @@ export class TeamInteractionBridge {
   ): Promise<void> {
     const record = this.records.get(interactionId)
     if (record === undefined) {
-      throw new AgentTeamError('INTERACTION_NOT_FOUND', '该交互请求已结束或不存在')
+      throw new HiveError('INTERACTION_NOT_FOUND', '该交互请求已结束或不存在')
     }
     if (record.sessionId !== sessionId || !this.acceptsSession(sessionId)) {
-      throw new AgentTeamError('INTERACTION_NOT_FOUND', '该交互请求不属于指定的会话')
+      throw new HiveError('INTERACTION_NOT_FOUND', '该交互请求不属于指定的会话')
     }
     if (record.kind === 'question') {
       if (response.kind !== 'question') {
-        throw new AgentTeamError('INTERACTION_INVALID', '交互响应类型与待处理请求不匹配')
+        throw new HiveError('INTERACTION_INVALID', '交互响应类型与待处理请求不匹配')
       }
       record.resolve({ answers: normalizeQuestionAnswers(record.questions, response.answers) })
     } else {
       if (response.kind !== 'approval') {
-        throw new AgentTeamError('INTERACTION_INVALID', '交互响应类型与待处理请求不匹配')
+        throw new HiveError('INTERACTION_INVALID', '交互响应类型与待处理请求不匹配')
       }
       record.resolve(response.outcome)
     }
@@ -150,7 +150,7 @@ export class TeamInteractionBridge {
         resolve,
         reject,
         abandon: () => {
-          reject(new Error('agent-team: the approval request was withdrawn'))
+          reject(new Error('dsh-hive: the approval request was withdrawn'))
         },
       }
       this.attach(record, request.signal)
@@ -180,7 +180,7 @@ export class TeamInteractionBridge {
         resolve,
         reject,
         abandon: () => {
-          reject(new Error('agent-team: the question request was withdrawn'))
+          reject(new Error('dsh-hive: the question request was withdrawn'))
         },
       }
       this.attach(record, request.signal)
@@ -224,32 +224,32 @@ export function normalizeQuestionAnswers(
   const byId = new Map<string, QuestionAnswerView>()
   for (const answer of answers) {
     if (byId.has(answer.id)) {
-      throw new AgentTeamError('INTERACTION_INVALID', `问题“${answer.id}”存在重复答案`)
+      throw new HiveError('INTERACTION_INVALID', `问题“${answer.id}”存在重复答案`)
     }
     byId.set(answer.id, answer)
   }
   if (byId.size !== questions.length) {
-    throw new AgentTeamError('INTERACTION_INVALID', '请完成全部问题后再提交')
+    throw new HiveError('INTERACTION_INVALID', '请完成全部问题后再提交')
   }
   return questions.map(question => {
     const answer = byId.get(question.id)
     if (answer === undefined) {
-      throw new AgentTeamError('INTERACTION_INVALID', `缺少问题“${question.id}”的答案`)
+      throw new HiveError('INTERACTION_INVALID', `缺少问题“${question.id}”的答案`)
     }
     const selected = [...answer.selected]
     if (new Set(selected).size !== selected.length) {
-      throw new AgentTeamError('INTERACTION_INVALID', `问题“${question.id}”包含重复选项`)
+      throw new HiveError('INTERACTION_INVALID', `问题“${question.id}”包含重复选项`)
     }
     const allowed = new Set(question.options?.map(option => option.label) ?? [])
     if (selected.some(label => !allowed.has(label))) {
-      throw new AgentTeamError('INTERACTION_INVALID', `问题“${question.id}”包含无效选项`)
+      throw new HiveError('INTERACTION_INVALID', `问题“${question.id}”包含无效选项`)
     }
     const custom = answer.custom?.trim()
     if (question.multiSelect !== true && selected.length > 0 && custom !== undefined && custom.length > 0) {
-      throw new AgentTeamError('INTERACTION_INVALID', `问题“${question.id}”的自定义答案不能与单选项同时提交`)
+      throw new HiveError('INTERACTION_INVALID', `问题“${question.id}”的自定义答案不能与单选项同时提交`)
     }
     if (selected.length === 0 && (custom === undefined || custom.length === 0)) {
-      throw new AgentTeamError('INTERACTION_INVALID', `请回答问题“${question.question}”`)
+      throw new HiveError('INTERACTION_INVALID', `请回答问题“${question.question}”`)
     }
     return {
       id: question.id,

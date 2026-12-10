@@ -1,6 +1,6 @@
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { TeamAggregate } from '../domain/types.js'
-import type { AgentTeamService } from '../service/agent-team-service.js'
+import type { HiveService } from '../service/hive-service.js'
 import { messageFromRecord, sessionHasMessage } from './team-messages.js'
 
 interface TeamMessageDispatcherPort {
@@ -10,7 +10,7 @@ interface TeamMessageDispatcherPort {
 
 export class TeamMessageDispatcher {
   constructor(
-    private readonly service: AgentTeamService,
+    private readonly service: HiveService,
     private readonly port: TeamMessageDispatcherPort,
   ) {}
 
@@ -65,7 +65,7 @@ export class TeamMessageDispatcher {
       return true
     } catch (error) {
       await this.service.putRuntimeMessage({ ...record, deliveryState: 'failed' })
-      this.port.warn(`agent-team: queued message ${messageId} delivery failed`, error)
+      this.port.warn(`dsh-hive: queued message ${messageId} delivery failed`, error)
       return false
     }
   }

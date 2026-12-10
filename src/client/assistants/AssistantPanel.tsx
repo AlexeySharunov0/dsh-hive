@@ -19,8 +19,8 @@ import type {
   McpCatalogView,
   SkillCatalogView,
 } from '../../transport/contracts.js'
-import { callAgentTeam, subscribeAssistantBuilderConversation } from '../api.js'
-import css from '../AgentTeam.module.css'
+import { callHive, subscribeAssistantBuilderConversation } from '../api.js'
+import css from '../Hive.module.css'
 import { shouldSubmitComposer } from '../keyboard.js'
 import { PERMISSION_LABELS } from '../labels.js'
 import { defaultReasoningLabel, useModelCapabilities } from '../model-reasoning.js'
@@ -29,8 +29,8 @@ import { ConversationNodeView } from '../workbench/ConversationColumn.js'
 import { PendingInteractionCard } from '../workbench/PendingInteractionCard.js'
 import conversationCss from '../workbench/ConversationColumn.module.css'
 
-const ASSISTANT_FORM_ID = 'agent-team-assistant-form'
-const ASSISTANT_EDIT_FORM_ID = 'agent-team-assistant-edit-form'
+const ASSISTANT_FORM_ID = 'dsh-hive-assistant-form'
+const ASSISTANT_EDIT_FORM_ID = 'dsh-hive-assistant-edit-form'
 
 export function AssistantPanel({
   catalog,
@@ -181,7 +181,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
   const sendInFlight = useRef(false)
 
   const loadHistory = useCallback(async (): Promise<AssistantBuilderConversationListView> => {
-    const next = await callAgentTeam('assistant.builder.list')
+    const next = await callHive('assistant.builder.list')
     setHistory(next.items)
     return next
   }, [])
@@ -189,7 +189,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
   const load = useCallback(async (sessionId?: string) => {
     try {
       if (sessionId !== undefined) {
-        const next = await callAgentTeam('assistant.builder.get', { sessionId })
+        const next = await callHive('assistant.builder.get', { sessionId })
         setConversation(next)
         setDraft(undefined)
         drafting.current = false
@@ -198,14 +198,14 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
         const nextHistory = await loadHistory()
         const latest = nextHistory.items[0]
         if (latest !== undefined) {
-          const next = await callAgentTeam('assistant.builder.get', {
+          const next = await callHive('assistant.builder.get', {
             sessionId: latest.sessionId,
           })
           setConversation(next)
           setDraft(undefined)
           drafting.current = false
         } else {
-          const next = await callAgentTeam('assistant.builder.draft.get')
+          const next = await callHive('assistant.builder.draft.get')
           setConversation(undefined)
           setDraft(next)
           drafting.current = true
@@ -269,7 +269,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
     setSending(true)
     try {
       if (conversation === undefined) {
-        const next = await callAgentTeam('assistant.builder.start', {
+        const next = await callHive('assistant.builder.start', {
           provider: selectedProvider,
           model: selectedModel,
           content: message,
@@ -279,7 +279,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
         drafting.current = false
         setModelSelectionDirty(false)
       } else {
-        await callAgentTeam('assistant.builder.send', {
+        await callHive('assistant.builder.send', {
           sessionId: conversation.sessionId,
           content: message,
         })
@@ -298,7 +298,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
   async function stop(): Promise<void> {
     if (conversation === undefined) return
     try {
-      await callAgentTeam('assistant.builder.stop', { sessionId: conversation.sessionId })
+      await callHive('assistant.builder.stop', { sessionId: conversation.sessionId })
       await load(conversation.sessionId)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -310,13 +310,13 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
     setApplyingModel(true)
     try {
       if (conversation === undefined) {
-        const next = await callAgentTeam('assistant.builder.draft.configure', {
+        const next = await callHive('assistant.builder.draft.configure', {
           provider: selectedProvider,
           model: selectedModel,
         })
         setDraft(next)
       } else {
-        const next = await callAgentTeam('assistant.builder.configure', {
+        const next = await callHive('assistant.builder.configure', {
           sessionId: conversation.sessionId,
           provider: selectedProvider,
           model: selectedModel,
@@ -336,7 +336,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
     if (running || loading || draft !== undefined) return
     setLoading(true)
     try {
-      const next = await callAgentTeam('assistant.builder.draft.get')
+      const next = await callHive('assistant.builder.draft.get')
       setConversation(undefined)
       setDraft(next)
       drafting.current = true
@@ -365,7 +365,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
     setArchivingSessionId(item.sessionId)
     setArchiveError(undefined)
     try {
-      await callAgentTeam('assistant.builder.archive', { sessionId: item.sessionId })
+      await callHive('assistant.builder.archive', { sessionId: item.sessionId })
       setContent('')
       if (item.sessionId === conversation?.sessionId) {
         setConversation(undefined)
@@ -509,7 +509,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
             interaction={interaction}
             onRespond={async response => {
               if (conversation === undefined) return
-              await callAgentTeam('assistant.builder.interaction.respond', {
+              await callHive('assistant.builder.interaction.respond', {
                 sessionId: conversation.sessionId,
                 interactionId: interaction.id,
                 response,
@@ -649,7 +649,7 @@ function AssistantCard({
   async function clone(): Promise<void> {
     setBusy(true)
     try {
-      await callAgentTeam('assistant.clone', { id: assistant.id, name: `${assistant.name} Copy` })
+      await callHive('assistant.clone', { id: assistant.id, name: `${assistant.name} Copy` })
       await onChanged()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -661,7 +661,7 @@ function AssistantCard({
   async function remove(): Promise<void> {
     setBusy(true)
     try {
-      await callAgentTeam('assistant.delete', { id: assistant.id })
+      await callHive('assistant.delete', { id: assistant.id })
       setDeleteOpen(false)
       setError(undefined)
       await onChanged()
@@ -829,7 +829,7 @@ function AssistantForm({
     }
     setSkillsLoading(true)
     setSkillsError(undefined)
-    void callAgentTeam('skill.catalog', { agentPresetId })
+    void callHive('skill.catalog', { agentPresetId })
       .then(value => {
         if (!active) return
         setAvailableSkills(value.skills)
@@ -856,7 +856,7 @@ function AssistantForm({
     }
     setMcpLoading(true)
     setMcpError(undefined)
-    void callAgentTeam('mcp.catalog', { agentPresetId })
+    void callHive('mcp.catalog', { agentPresetId })
       .then(value => {
         if (!active) return
         setAvailableMcpServers(value.servers)
@@ -897,9 +897,9 @@ function AssistantForm({
         mcpServers: selectedMcpServers,
       }
       if (assistant === undefined) {
-        await callAgentTeam('assistant.create', value)
+        await callHive('assistant.create', value)
       } else {
-        await callAgentTeam('assistant.update', { id: assistant.id, value }, assistant.revision)
+        await callHive('assistant.update', { id: assistant.id, value }, assistant.revision)
       }
       await onSaved()
     } catch (cause) {

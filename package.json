@@ -1,11 +1,18 @@
 {
-  "name": "@limuyang2/dsh-agent-team",
-  "version": "0.1.4",
-  "description": "Multi-agent team management plugin for DeepSeek Harness",
+  "name": "dsh-hive",
+  "version": "0.1.0",
+  "description": "Hive: independent agent teams with a shared workspace for DeepSeek Harness",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/limuyang2/agent-team.git"
+    "url": "git+https://github.com/AlexeySharunov0/dsh-hive.git"
   },
+  "author": "Alexey Sharunov",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "ai-agents",
+    "multi-agent"
+  ],
   "license": "MIT",
   "publishConfig": {
     "access": "public"

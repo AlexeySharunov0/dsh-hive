@@ -41,7 +41,7 @@ export interface AssistantBuilderModelPreferenceStore {
 }
 
 export const assistantBuilderPreferencesDomainSpec = defineDomain({
-  name: 'agent_team_assistant_builder',
+  name: 'dsh_hive_assistant_builder',
   version: 1,
   global: {
     schema: assistantBuilderPreferencesSchema,

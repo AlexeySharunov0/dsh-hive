@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
-import { AgentTeamError } from '../src/domain/errors.js'
+import { HiveError } from '../src/domain/errors.js'
 import {
   normalizeQuestionAnswers,
   TeamInteractionBridge,
@@ -157,7 +157,7 @@ describe('normalizeQuestionAnswers', () => {
       question: '选择模型？',
       options: [{ label: 'DeepSeek' }, { label: 'GLM' }],
     }]
-    expect(() => normalizeQuestionAnswers(questions, [])).toThrow(AgentTeamError)
+    expect(() => normalizeQuestionAnswers(questions, [])).toThrow(HiveError)
     expect(() => normalizeQuestionAnswers(questions, [{
       id: 'model',
       selected: ['Unknown'],
@@ -191,7 +191,7 @@ class FakeEvents {
     name: string,
     request: Record<string, unknown>,
     next: () => unknown = () => {
-      throw new Error(`agent-team delegated ${name}`)
+      throw new Error(`dsh-hive delegated ${name}`)
     },
   ): Promise<unknown> {
     const listener = this.listeners.get(name)

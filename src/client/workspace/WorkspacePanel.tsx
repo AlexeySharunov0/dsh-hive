@@ -16,7 +16,7 @@ import type {
   WorkspaceGitDiffView,
   WorkspaceGitStatusView,
 } from '../../transport/contracts.js'
-import { callAgentTeam, subscribeAgentTeamWorkspace } from '../api.js'
+import { callHive, subscribeHiveWorkspace } from '../api.js'
 import { AnimatedModal } from '../shared.js'
 import css from './WorkspacePanel.module.css'
 
@@ -45,7 +45,7 @@ export function WorkspacePanel({
     const generation = ++fileLoadGeneration.current
     setFileRefreshing(true)
     try {
-      const next = await callAgentTeam('team.workspace.list', { teamId: team.id })
+      const next = await callHive('team.workspace.list', { teamId: team.id })
       if (generation !== fileLoadGeneration.current) return
       setEntries(next)
       setTreeRefreshToken(current => current + 1)
@@ -62,7 +62,7 @@ export function WorkspacePanel({
     const generation = ++gitLoadGeneration.current
     setGitRefreshing(true)
     try {
-      const next = await callAgentTeam('team.workspace.changes', { teamId: team.id })
+      const next = await callHive('team.workspace.changes', { teamId: team.id })
       if (generation !== gitLoadGeneration.current) return
       setGitStatus(next)
       setGitError(undefined)
@@ -86,7 +86,7 @@ export function WorkspacePanel({
   }, [load, refreshSignal])
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    const unsubscribe = subscribeAgentTeamWorkspace(team.id, () => {
+    const unsubscribe = subscribeHiveWorkspace(team.id, () => {
       if (timer !== undefined) clearTimeout(timer)
       timer = setTimeout(() => { void load() }, 250)
     }, () => {})
@@ -295,7 +295,7 @@ function WorkspaceDiffDialog({
     setLoading(true)
     setDiff(undefined)
     setError(undefined)
-    void callAgentTeam('team.workspace.diff', {
+    void callHive('team.workspace.diff', {
       teamId,
       path: target.change.path,
       scope: target.scope,
@@ -432,7 +432,7 @@ function WorkspaceTreeRow({
   useEffect(() => {
     if (!open || entry.kind !== 'directory') return
     let active = true
-    void callAgentTeam('team.workspace.list', { teamId, path: entry.path })
+    void callHive('team.workspace.list', { teamId, path: entry.path })
       .then(next => { if (active) setChildren(next) })
       .catch(() => { if (active) setChildren([]) })
     return () => { active = false }

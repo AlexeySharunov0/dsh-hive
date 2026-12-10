@@ -48,7 +48,7 @@ lsof -nP -iTCP:3080 -sTCP:LISTEN
 1. 安装命令使用了 `--profile web`。
 2. 安装后已经完全停止并重启 Harness。
 3. 浏览器已刷新。
-4. **设置 → 插件** 中能看到 `@limuyang2/dsh-agent-team`。
+4. **设置 → 插件** 中能看到 `dsh-hive`。
 5. 当前运行的确实是安装插件的那个 Harness Profile。
 
 ## 助手或团队列表一直刷新
@@ -62,7 +62,7 @@ lsof -nP -iTCP:3080 -sTCP:LISTEN
 
 ## 模型列表不完整
 
-Agent Team 只展示 Harness 当前 Profile 已配置并可用的 Provider 与模型：
+Hive 只展示 Harness 当前 Profile 已配置并可用的 Provider 与模型：
 
 1. 先在 Harness 模型设置中确认 Provider 和模型。
 2. 检查凭据是否有效。
@@ -107,7 +107,7 @@ Agent Team 只展示 Harness 当前 Profile 已配置并可用的 Provider 与�
 
 插件检查的是团队 Workspace 根目录。请确认该目录包含 `.git`，而不是只有某个子目录包含仓库。普通目录仍可使用文件浏览功能。
 
-## 为什么选择文件后出现在 `.agent-team/uploads/`
+## 为什么选择文件后出现在 `.dsh-hive/uploads/`
 
 浏览器不能安全地把任意本地绝对路径直接交给 Host Agent。插件把文件复制进 Workspace，确保 Agent 可以读取且不会越过 Workspace 安全边界。
 
@@ -117,7 +117,7 @@ Harness 当前没有物理删除单个 Session 日志的公开 API。插件会�
 
 ## 提交问题
 
-在 [GitHub Issues](https://github.com/limuyang2/agent-team/issues) 提交：
+在 [GitHub Issues](https://github.com/AlexeySharunov0/dsh-hive/issues) 提交：
 
 - Harness 与插件版本。
 - Provider 和模型名称（不要提交 API Key）。

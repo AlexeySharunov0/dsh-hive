@@ -28,10 +28,10 @@ for (const file of await files(sourceRoot)) {
 }
 
 if (violations.length > 0) {
-  process.stderr.write(`Agent Team architecture guard failed:\n${violations.map(item => `- ${item}`).join('\n')}\n`)
+  process.stderr.write(`Hive architecture guard failed:\n${violations.map(item => `- ${item}`).join('\n')}\n`)
   process.exitCode = 1
 } else {
-  process.stdout.write('Agent Team architecture guard passed.\n')
+  process.stdout.write('Hive architecture guard passed.\n')
 }
 
 async function files(directory) {

@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react'
 
-export interface AgentTeamUiState {
+export interface HiveUiState {
   visible: boolean
   createTeamRequest: number
   selectedTeamId?: string
 }
 
-let state: AgentTeamUiState = {
+let state: HiveUiState = {
   visible: false,
   createTeamRequest: 0,
 }
@@ -24,23 +24,23 @@ export function openTeamCreator(): void {
   update({ visible: true, createTeamRequest: state.createTeamRequest + 1 })
 }
 
-export function closeAgentTeam(): void {
+export function closeHive(): void {
   update({ visible: false, createTeamRequest: 0 })
 }
 
-export function useAgentTeamUi(): AgentTeamUiState {
+export function useHiveUi(): HiveUiState {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }
 
-function getSnapshot(): AgentTeamUiState {
+function getSnapshot(): HiveUiState {
   return state
 }
 
-function getServerSnapshot(): AgentTeamUiState {
+function getServerSnapshot(): HiveUiState {
   return { visible: false, createTeamRequest: 0 }
 }
 
-function update(next: AgentTeamUiState): void {
+function update(next: HiveUiState): void {
   if (
     state.visible === next.visible
     && state.createTeamRequest === next.createTeamRequest

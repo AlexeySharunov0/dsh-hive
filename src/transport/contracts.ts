@@ -9,11 +9,11 @@ import type {
   UpdateAssistantInput,
 } from '../domain/types.js'
 
-export const AGENT_TEAM_API_PATH = '/agent-team/api'
-export const AGENT_TEAM_EVENTS_PATH = '/agent-team/events'
-export const AGENT_TEAM_UPLOAD_PATH = '/agent-team/upload'
+export const HIVE_API_PATH = '/dsh-hive/api'
+export const HIVE_EVENTS_PATH = '/dsh-hive/events'
+export const HIVE_UPLOAD_PATH = '/dsh-hive/upload'
 
-export const AGENT_TEAM_METHODS = [
+export const HIVE_METHODS = [
   'catalog.get',
   'catalog.model.get',
   'skill.catalog',
@@ -58,7 +58,7 @@ export const AGENT_TEAM_METHODS = [
   'team.dissolve',
 ] as const
 
-export type AgentTeamMethod = typeof AGENT_TEAM_METHODS[number]
+export type HiveMethod = typeof HIVE_METHODS[number]
 
 export type AssistantView = AssistantTemplate
 export type TeamView = TeamAggregate
@@ -293,7 +293,7 @@ export interface WorkspaceUploadView {
   bytes: number
 }
 
-export interface AgentTeamRequestMap {
+export interface HiveRequestMap {
   'catalog.get': { payload: undefined; result: CatalogView }
   'catalog.model.get': {
     payload: { provider: string; model: string }
@@ -392,17 +392,17 @@ export interface AgentTeamRequestMap {
   'team.dissolve': { payload: { teamId: string; confirmation: string }; result: null }
 }
 
-export type AgentTeamPayload<M extends AgentTeamMethod> = AgentTeamRequestMap[M]['payload']
-export type AgentTeamResult<M extends AgentTeamMethod> = AgentTeamRequestMap[M]['result']
+export type HivePayload<M extends HiveMethod> = HiveRequestMap[M]['payload']
+export type HiveResult<M extends HiveMethod> = HiveRequestMap[M]['result']
 
-export interface AgentTeamRequest {
+export interface HiveRequest {
   requestId: string
-  method: AgentTeamMethod
+  method: HiveMethod
   expectedRevision?: number
   payload: unknown
 }
 
-export type AgentTeamResponse =
+export type HiveResponse =
   | { requestId: string; ok: true; value: unknown }
   | {
     requestId: string

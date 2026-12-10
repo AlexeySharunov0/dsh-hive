@@ -2,22 +2,22 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import type { Config } from '../config.js'
-import { AgentTeamError, isAgentTeamError } from '../domain/errors.js'
-import type { AgentTeamService, AgentTeamChange } from '../service/agent-team-service.js'
+import { HiveError, isHiveError } from '../domain/errors.js'
+import type { HiveService, HiveChange } from '../service/hive-service.js'
 import {
-  AGENT_TEAM_API_PATH,
-  AGENT_TEAM_EVENTS_PATH,
-  AGENT_TEAM_METHODS,
-  AGENT_TEAM_UPLOAD_PATH,
-  type AgentTeamRequest,
-  type AgentTeamResponse,
+  HIVE_API_PATH,
+  HIVE_EVENTS_PATH,
+  HIVE_METHODS,
+  HIVE_UPLOAD_PATH,
+  type HiveRequest,
+  type HiveResponse,
 } from './contracts.js'
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 const requestSchema = z.object({
   requestId: z.string().trim().min(1).max(200),
-  method: z.enum(AGENT_TEAM_METHODS),
+  method: z.enum(HIVE_METHODS),
   expectedRevision: z.int().positive().optional(),
   payload: z.unknown(),
 }).strict()
@@ -45,7 +45,7 @@ export interface WebTransport {
 export function registerWebTransport(
   ctx: Context,
   config: Config,
-  service: AgentTeamService,
+  service: HiveService,
 ): WebTransport {
   const clients = new Set<ServerResponse>()
   const unsubscribe = service.subscribe(change => broadcast(clients, change))
@@ -56,21 +56,21 @@ export function registerWebTransport(
 
   const disposeApi = ctx.webServer.register({
     kind: 'exact',
-    path: AGENT_TEAM_API_PATH,
+    path: HIVE_API_PATH,
     handler: async (request, response) => {
       await handleApi(request, response, config, service, ctx)
     },
   })
   const disposeEvents = ctx.webServer.register({
     kind: 'exact',
-    path: AGENT_TEAM_EVENTS_PATH,
+    path: HIVE_EVENTS_PATH,
     handler: (request, response) => {
       handleEvents(request, response, clients)
     },
   })
   const disposeUpload = ctx.webServer.register({
     kind: 'exact',
-    path: AGENT_TEAM_UPLOAD_PATH,
+    path: HIVE_UPLOAD_PATH,
     handler: async (request, response) => {
       await handleUpload(request, response, service, ctx)
     },
@@ -92,10 +92,10 @@ export function registerWebTransport(
 async function handleUpload(
   request: IncomingMessage,
   response: ServerResponse,
-  service: AgentTeamService,
+  service: HiveService,
   ctx: Context,
 ): Promise<void> {
-  const requestId = headerValue(request.headers['x-agent-team-request-id']) ?? 'unknown'
+  const requestId = headerValue(request.headers['x-hive-request-id']) ?? 'unknown'
   if (request.method !== 'POST') {
     writeJson(response, 405, failure(requestId, 'METHOD_NOT_ALLOWED', 'Only POST is supported'))
     return
@@ -105,22 +105,22 @@ async function handleUpload(
     return
   }
   try {
-    const url = new URL(request.url ?? AGENT_TEAM_UPLOAD_PATH, `http://${request.headers.host ?? 'localhost'}`)
+    const url = new URL(request.url ?? HIVE_UPLOAD_PATH, `http://${request.headers.host ?? 'localhost'}`)
     const teamId = url.searchParams.get('teamId')?.trim()
-    const encodedName = headerValue(request.headers['x-agent-team-file-name'])
-    if (!teamId || !encodedName) throw new AgentTeamError('INVALID_REQUEST', 'Team id and file name are required')
+    const encodedName = headerValue(request.headers['x-hive-file-name'])
+    if (!teamId || !encodedName) throw new HiveError('INVALID_REQUEST', 'Team id and file name are required')
     let fileName: string
     try {
       fileName = decodeURIComponent(encodedName)
     } catch {
-      throw new AgentTeamError('INVALID_REQUEST', 'File name encoding is invalid')
+      throw new HiveError('INVALID_REQUEST', 'File name encoding is invalid')
     }
     const data = await readBytes(request, MAX_UPLOAD_BYTES)
     const value = await service.uploadWorkspaceFile(teamId, fileName, data)
     writeJson(response, 200, { requestId, ok: true, value })
   } catch (error) {
-    if (!isAgentTeamError(error)) {
-      ctx.logger.error('agent-team: unhandled upload error', error)
+    if (!isHiveError(error)) {
+      ctx.logger.error('dsh-hive: unhandled upload error', error)
     }
     const normalized = normalizeError(requestId, error)
     const status = normalized.error.code.endsWith('_NOT_FOUND') ? 404 : 400
@@ -132,7 +132,7 @@ async function handleApi(
   request: IncomingMessage,
   response: ServerResponse,
   config: Config,
-  service: AgentTeamService,
+  service: HiveService,
   ctx: Context,
 ): Promise<void> {
   if (request.method !== 'POST') {
@@ -149,10 +149,10 @@ async function handleApi(
     return
   }
 
-  let parsed: AgentTeamRequest
+  let parsed: HiveRequest
   try {
     const body = await readJson(request, config.maxRequestBytes)
-    parsed = requestSchema.parse(body) as AgentTeamRequest
+    parsed = requestSchema.parse(body) as HiveRequest
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Invalid request'
     writeJson(response, 400, failure('unknown', 'INVALID_REQUEST', message))
@@ -163,8 +163,8 @@ async function handleApi(
     const value = await dispatch(service, parsed)
     writeJson(response, 200, { requestId: parsed.requestId, ok: true, value })
   } catch (error) {
-    if (!isAgentTeamError(error) && !(error instanceof z.ZodError)) {
-      ctx.logger.error('agent-team: unhandled API error', error)
+    if (!isHiveError(error) && !(error instanceof z.ZodError)) {
+      ctx.logger.error('dsh-hive: unhandled API error', error)
     }
     const normalized = normalizeError(parsed.requestId, error)
     const status = normalized.error.code.endsWith('_NOT_FOUND') ? 404
@@ -200,7 +200,7 @@ function handleEvents(
   response.once('close', close)
 }
 
-async function dispatch(service: AgentTeamService, request: AgentTeamRequest): Promise<unknown> {
+async function dispatch(service: HiveService, request: HiveRequest): Promise<unknown> {
   const options = request.expectedRevision === undefined
     ? {}
     : { expectedRevision: request.expectedRevision }
@@ -443,17 +443,17 @@ async function readJson(request: IncomingMessage, limit: number): Promise<unknow
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
     size += buffer.byteLength
-    if (size > limit) throw new AgentTeamError('INVALID_REQUEST', `Request body exceeds ${limit} bytes`)
+    if (size > limit) throw new HiveError('INVALID_REQUEST', `Request body exceeds ${limit} bytes`)
     chunks.push(buffer)
   }
-  if (chunks.length === 0) throw new AgentTeamError('INVALID_REQUEST', 'Request body is empty')
+  if (chunks.length === 0) throw new HiveError('INVALID_REQUEST', 'Request body is empty')
   return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
 }
 
 async function readBytes(request: IncomingMessage, limit: number): Promise<Uint8Array> {
   const declared = Number(request.headers['content-length'] ?? 0)
   if (Number.isFinite(declared) && declared > limit) {
-    throw new AgentTeamError('INVALID_REQUEST', `File exceeds the ${Math.floor(limit / 1024 / 1024)} MB upload limit`)
+    throw new HiveError('INVALID_REQUEST', `File exceeds the ${Math.floor(limit / 1024 / 1024)} MB upload limit`)
   }
   const chunks: Buffer[] = []
   let size = 0
@@ -461,7 +461,7 @@ async function readBytes(request: IncomingMessage, limit: number): Promise<Uint8
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
     size += buffer.byteLength
     if (size > limit) {
-      throw new AgentTeamError('INVALID_REQUEST', `File exceeds the ${Math.floor(limit / 1024 / 1024)} MB upload limit`)
+      throw new HiveError('INVALID_REQUEST', `File exceeds the ${Math.floor(limit / 1024 / 1024)} MB upload limit`)
     }
     chunks.push(buffer)
   }
@@ -484,7 +484,7 @@ function sameOrigin(request: IncomingMessage): boolean {
   }
 }
 
-function broadcast(clients: Set<ServerResponse>, change: AgentTeamChange): void {
+function broadcast(clients: Set<ServerResponse>, change: HiveChange): void {
   const event = change.entityType === 'conversation' ? 'conversation'
     : change.entityType === 'assistant-builder' ? 'assistant-builder-conversation'
       : change.entityType === 'workspace' ? 'workspace'
@@ -493,14 +493,14 @@ function broadcast(clients: Set<ServerResponse>, change: AgentTeamChange): void 
   for (const response of clients) response.write(frame)
 }
 
-function normalizeError(requestId: string, error: unknown): AgentTeamResponse & { ok: false } {
-  if (isAgentTeamError(error)) {
+function normalizeError(requestId: string, error: unknown): HiveResponse & { ok: false } {
+  if (isHiveError(error)) {
     return failure(requestId, error.code, error.message, error.details)
   }
   if (error instanceof z.ZodError) {
     return failure(requestId, 'INVALID_REQUEST', 'Request validation failed', { issues: error.issues })
   }
-  return failure(requestId, 'INTERNAL_ERROR', 'Agent Team encountered an internal error')
+  return failure(requestId, 'INTERNAL_ERROR', 'Hive encountered an internal error')
 }
 
 function failure(
@@ -508,7 +508,7 @@ function failure(
   code: string,
   message: string,
   details?: Readonly<Record<string, unknown>>,
-): AgentTeamResponse & { ok: false } {
+): HiveResponse & { ok: false } {
   return {
     requestId,
     ok: false,
@@ -520,7 +520,7 @@ function failure(
   }
 }
 
-function writeJson(response: ServerResponse, status: number, body: AgentTeamResponse): void {
+function writeJson(response: ServerResponse, status: number, body: HiveResponse): void {
   const json = JSON.stringify(body)
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',

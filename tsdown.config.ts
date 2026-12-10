@@ -3,12 +3,12 @@ import { basename, dirname, resolve } from 'node:path'
 import { transform } from 'lightningcss'
 import { defineConfig } from 'tsdown'
 
-const PACKAGE_NAME = '@limuyang2/dsh-agent-team'
-const CSS_PREFIX = '\0agent-team-css:'
+const PACKAGE_NAME = 'dsh-hive'
+const CSS_PREFIX = '\0dsh-hive-css:'
 const CSS_SUFFIX = '.mjs'
 
 const cssModulesPlugin = {
-  name: 'agent-team-css-modules',
+  name: 'dsh-hive-css-modules',
   resolveId(source: string, importer?: string) {
     if (!source.endsWith('.module.css') || importer === undefined) return null
     return `${CSS_PREFIX}${resolve(dirname(importer), source)}${CSS_SUFFIX}`

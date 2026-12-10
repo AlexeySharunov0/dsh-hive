@@ -1,14 +1,14 @@
-# Agent Team 用户手册
+# Hive 用户手册
 
 [返回中文首页](../README_CN.md) · [English README](../README.md)
 
-Agent Team 是 DeepSeek Harness Web 插件，用于把多个平级、独立的 AI Agent 组建为团队。每位成员拥有自己的模型、Session、上下文和工具调用，同时共享一个 Workspace，并通过团队任务与消息协作。
+Hive 是 DeepSeek Harness Web 插件，用于把多个平级、独立的 AI Agent 组建为团队。每位成员拥有自己的模型、Session、上下文和工具调用，同时共享一个 Workspace，并通过团队任务与消息协作。
 
 ![多成员团队工作台](../demo/4.png)
 
 ## 与常见 Subagent 工作流的区别
 
-Agent Team 不把团队成员实现为 Leader 的临时子 Agent，而是为每个职责创建独立的根级 Agent。这样做的目标不是单纯增加 Agent 数量，而是把模型、工具、权限和上下文按专业职责拆开。
+Hive 不把团队成员实现为 Leader 的临时子 Agent，而是为每个职责创建独立的根级 Agent。这样做的目标不是单纯增加 Agent 数量，而是把模型、工具、权限和上下文按专业职责拆开。
 
 | 能力 | 带来的价值 |
 | --- | --- |
@@ -71,16 +71,16 @@ Leader 把编码任务交给 GLM，并只接收进度、测试结果和关键产
 
 ## 数据与安全边界
 
-- Provider API Key 和 MCP 凭据由 Harness Profile 管理，Agent Team 不保存这些凭据。
+- Provider API Key 和 MCP 凭据由 Harness Profile 管理，Hive 不保存这些凭据。
 - 助手模板中的权限只是成员首次启动时的默认值，可在工作台中按成员调整。
 - 解散团队不会删除助手模板或 Workspace 文件。
 - 清空上下文或解散团队后，旧 Session 不再被插件恢复或使用；Harness 底层日志仍可能保留。
 
 ## 获取帮助
 
-如文档未能解决问题，请在 [GitHub Issues](https://github.com/limuyang2/agent-team/issues) 提交反馈，并附上：
+如文档未能解决问题，请在 [GitHub Issues](https://github.com/AlexeySharunov0/dsh-hive/issues) 提交反馈，并附上：
 
 - DeepSeek Harness 版本。
-- Agent Team 版本。
+- Hive 版本。
 - 操作步骤和错误提示。
 - 必要的界面截图（请先遮盖 API Key、Token 和私人路径）。

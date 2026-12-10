@@ -6,14 +6,14 @@ import {
 import type { SettingsSectionOwnerProps } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { AssistantPanel } from './assistants/AssistantPanel.js'
 import {
-  callAgentTeam,
-  subscribeAgentTeam,
+  callHive,
+  subscribeHive,
 } from './api.js'
-import { closeAgentTeam, openTeam, openTeamCreator, openTeams, useAgentTeamUi } from './store.js'
+import { closeHive, openTeam, openTeamCreator, openTeams, useHiveUi } from './store.js'
 import { isTeamExecuting } from './team-status.js'
 import { TeamPanel } from './teams/TeamPanel.js'
 import type { WorkspaceChoice } from './types.js'
-import css from './AgentTeam.module.css'
+import css from './Hive.module.css'
 import type {
   AssistantView,
   CatalogView,
@@ -22,7 +22,7 @@ import type {
 
 export type { WorkspaceChoice } from './types.js'
 
-const floatingLauncherStorageKey = 'dsh-agent-team:floating-launcher-position'
+const floatingLauncherStorageKey = 'dsh-dsh-hive:floating-launcher-position'
 const floatingLauncherMargin = 8
 const floatingLauncherWidth = 42
 const floatingLauncherExpandedWidth = 90
@@ -299,7 +299,7 @@ function FloatingTeamLauncher({ hasExecutingTeam }: { hasExecutingTeam: boolean 
   )
 }
 
-function useAgentTeamData(includeTeams: boolean, active = true): {
+function useHiveData(includeTeams: boolean, active = true): {
   catalog: CatalogView | undefined
   assistants: AssistantView[]
   teams: TeamView[]
@@ -317,16 +317,16 @@ function useAgentTeamData(includeTeams: boolean, active = true): {
     setLoading(true)
     setError(undefined)
     try {
-      void callAgentTeam('catalog.get')
+      void callHive('catalog.get')
         .then(value => { setCatalog(value) })
         .catch(cause => {
           const message = cause instanceof Error ? cause.message : String(cause)
           setError(current => current === undefined ? message : `${current}；${message}`)
         })
       const coreRequests = [
-        callAgentTeam('assistant.list').then(value => { setAssistants(value.items) }),
+        callHive('assistant.list').then(value => { setAssistants(value.items) }),
         includeTeams
-          ? callAgentTeam('team.list').then(value => { setTeams(value.items) })
+          ? callHive('team.list').then(value => { setTeams(value.items) })
           : Promise.resolve().then(() => { setTeams([]) }),
       ]
       const results = await Promise.allSettled(coreRequests)
@@ -342,14 +342,14 @@ function useAgentTeamData(includeTeams: boolean, active = true): {
   useEffect(() => {
     if (!active) return
     void load()
-    return subscribeAgentTeam(() => { void load() }, () => { setError('事件连接已断开，正在等待重连') })
+    return subscribeHive(() => { void load() }, () => { setError('事件连接已断开，正在等待重连') })
   }, [active, load])
 
   return { catalog, assistants, teams, loading, error, load }
 }
 
-export function AgentTeamSettingsSection(_props: SettingsSectionOwnerProps): JSX.Element {
-  const { catalog, assistants, loading, error, load } = useAgentTeamData(false)
+export function HiveSettingsSection(_props: SettingsSectionOwnerProps): JSX.Element {
+  const { catalog, assistants, loading, error, load } = useHiveData(false)
   return (
     <section className={css.settingsSection}>
       <div className={css.settingsHeading}>
@@ -367,9 +367,9 @@ export function AgentTeamSettingsSection(_props: SettingsSectionOwnerProps): JSX
   )
 }
 
-export function AgentTeamOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<WorkspaceChoice | null> }): JSX.Element | null {
-  const { visible, createTeamRequest, selectedTeamId } = useAgentTeamUi()
-  const { catalog, assistants, teams, error, load } = useAgentTeamData(true)
+export function HiveOverlay({ pickWorkspace }: { pickWorkspace: () => Promise<WorkspaceChoice | null> }): JSX.Element | null {
+  const { visible, createTeamRequest, selectedTeamId } = useHiveUi()
+  const { catalog, assistants, teams, error, load } = useHiveData(true)
   const selectedTeam = teams.find(team => team.id === selectedTeamId)
   const hasExecutingTeam = teams.some(isTeamExecuting)
   const headerTitle = selectedTeam?.name ?? 'Agent 团队'
@@ -439,7 +439,7 @@ export function AgentTeamOverlay({ pickWorkspace }: { pickWorkspace: () => Promi
             </div>
             <p className={css.subtitle} title={headerSubtitle}>{headerSubtitle}</p>
           </div>
-          <button type="button" className={css.iconButton} onClick={closeAgentTeam} aria-label="关闭工作台">
+          <button type="button" className={css.iconButton} onClick={closeHive} aria-label="关闭工作台">
             <IconCloseOutlineRegular size={16} />
           </button>
         </header>

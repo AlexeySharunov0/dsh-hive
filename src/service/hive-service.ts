@@ -4,7 +4,7 @@ import type { DirectoryPicker } from '@deepseek-ai/dsh-host-directory-picker'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { isModelInvocable, isSkillName, isUserInvocable } from '@deepseek-ai/dsh-skill'
 import type { Config } from '../config.js'
-import { AgentTeamError } from '../domain/errors.js'
+import { HiveError } from '../domain/errors.js'
 import { isMcpServerName, mcpServerFromToolName } from '../domain/mcp.js'
 import {
   createAssistantInputSchema,
@@ -28,7 +28,7 @@ import {
   type TeamMessage,
   type UpdateAssistantInput,
 } from '../domain/types.js'
-import type { AgentTeamStore } from '../storage/store.js'
+import type { HiveStore } from '../storage/store.js'
 import type { AssistantBuilderRuntime } from '../runtime/assistant-builder-runtime.js'
 import type { TeamRuntime } from '../runtime/team-runtime.js'
 import { WorkspaceService } from './workspace-service.js'
@@ -47,7 +47,7 @@ import type {
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    agentTeam: AgentTeamService
+    hive: HiveService
   }
 }
 
@@ -55,7 +55,7 @@ export interface MutationOptions {
   expectedRevision?: number
 }
 
-export interface AgentTeamChange {
+export interface HiveChange {
   cursor: number
   entityType: 'assistant' | 'assistant-builder' | 'team' | 'operation' | 'conversation' | 'workspace' | 'catalog'
   entityId: string
@@ -113,8 +113,8 @@ const PERMISSION_PRESET_LABELS: Readonly<Record<string, string>> = {
   standard: '标准',
 }
 
-export class AgentTeamService extends Service {
-  private readonly listeners = new Set<(change: AgentTeamChange) => void>()
+export class HiveService extends Service {
+  private readonly listeners = new Set<(change: HiveChange) => void>()
   private cursor = 0
   private runtime?: TeamRuntime
   private assistantBuilderRuntime?: AssistantBuilderRuntime
@@ -123,9 +123,9 @@ export class AgentTeamService extends Service {
   constructor(
     ctx: Context,
     readonly config: Config,
-    private readonly store: AgentTeamStore,
+    private readonly store: HiveStore,
   ) {
-    super(ctx, 'agentTeam')
+    super(ctx, 'hive')
     this.workspace = new WorkspaceService(
       ctx,
       store,
@@ -134,7 +134,7 @@ export class AgentTeamService extends Service {
         if (team !== undefined) this.publish('workspace', teamId, team.revision, 'workspace.changed')
       },
       (teamId, error) => {
-        this.ctx.logger.warn(`agent-team: Workspace watcher failed for team '${teamId}'`, error)
+        this.ctx.logger.warn(`dsh-hive: Workspace watcher failed for team '${teamId}'`, error)
       },
     )
     ctx.on('llm/adapters-updated', () => {
@@ -142,13 +142,13 @@ export class AgentTeamService extends Service {
     })
   }
 
-  subscribe(listener: (change: AgentTeamChange) => void): () => void {
+  subscribe(listener: (change: HiveChange) => void): () => void {
     this.listeners.add(listener)
     return () => { this.listeners.delete(listener) }
   }
 
   attachRuntime(runtime: TeamRuntime): void {
-    if (this.runtime !== undefined) throw new Error('Agent Team runtime is already attached')
+    if (this.runtime !== undefined) throw new Error('Hive runtime is already attached')
     this.runtime = runtime
   }
 
@@ -209,7 +209,7 @@ export class AgentTeamService extends Service {
     try {
       info = await this.ctx.llm.resolveModelInfo(provider, model)
     } catch (error) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'MODEL_REFERENCE_INVALID',
         `Cannot resolve model '${provider}/${model}'`,
         undefined,
@@ -259,8 +259,8 @@ export class AgentTeamService extends Service {
         await scope[Symbol.asyncDispose]()
       }
     } catch (error) {
-      if (error instanceof AgentTeamError) throw error
-      throw new AgentTeamError(
+      if (error instanceof HiveError) throw error
+      throw new HiveError(
         'PRESET_REFERENCE_INVALID',
         `Cannot read Skills for agent preset '${agentPresetId}'`,
         undefined,
@@ -293,8 +293,8 @@ export class AgentTeamService extends Service {
         })),
       }
     } catch (error) {
-      if (error instanceof AgentTeamError) throw error
-      throw new AgentTeamError(
+      if (error instanceof HiveError) throw error
+      throw new HiveError(
         'PRESET_REFERENCE_INVALID',
         `Cannot read MCP Servers for agent preset '${agentPresetId}'`,
         undefined,
@@ -374,7 +374,7 @@ export class AgentTeamService extends Service {
       .filter(team => Object.values(team.members).some(member => member.assistantId === id))
       .map(team => ({ id: team.id, name: team.name }))
     if (references.length > 0) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'ASSISTANT_IN_USE',
         `Assistant '${assistant.name}' is used by active team members`,
         { teams: references },
@@ -450,11 +450,11 @@ export class AgentTeamService extends Service {
     const input = createTeamDraftInputSchema.parse(raw)
     const leaders = input.members.filter(member => member.role === 'leader')
     if (leaders.length !== 1) {
-      throw new AgentTeamError('TEAM_INVALID_LEADER', 'A team must contain exactly one leader')
+      throw new HiveError('TEAM_INVALID_LEADER', 'A team must contain exactly one leader')
     }
     const workspace = this.ctx.workspaceRegistry.get(WorkspaceId(input.workspaceId))
     if (workspace === undefined || await workspace.status() !== 'ok') {
-      throw new AgentTeamError('WORKSPACE_UNAVAILABLE', `Workspace '${input.workspaceId}' is unavailable`)
+      throw new HiveError('WORKSPACE_UNAVAILABLE', `Workspace '${input.workspaceId}' is unavailable`)
     }
 
     const now = new Date().toISOString()
@@ -471,7 +471,7 @@ export class AgentTeamService extends Service {
         assistantSnapshot: snapshotAssistant(assistant),
         permissionPresetId: assistant.permissionPresetId,
         ...(assistant.reasoningEffort === undefined ? {} : { reasoningEffort: assistant.reasoningEffort }),
-        sessionId: `agent-team:${randomUUID()}`,
+        sessionId: `dsh-hive:${randomUUID()}`,
         desiredState: 'offline',
         lastRuntimeState: 'offline',
         joinedAt: now,
@@ -509,7 +509,7 @@ export class AgentTeamService extends Service {
     const source = requireTeam(this.store, sourceTeamId)
     const workspace = this.ctx.workspaceRegistry.get(WorkspaceId(input.workspaceId))
     if (workspace === undefined || await workspace.status() !== 'ok') {
-      throw new AgentTeamError('WORKSPACE_UNAVAILABLE', `Workspace '${input.workspaceId}' is unavailable`)
+      throw new HiveError('WORKSPACE_UNAVAILABLE', `Workspace '${input.workspaceId}' is unavailable`)
     }
 
     const now = new Date().toISOString()
@@ -521,7 +521,7 @@ export class AgentTeamService extends Service {
       if (sourceMember.id === source.leaderSlotId) leaderSlotId = member.id
     }
     if (leaderSlotId === '') {
-      throw new AgentTeamError('TEAM_INVALID_LEADER', 'Source team has no valid leader')
+      throw new HiveError('TEAM_INVALID_LEADER', 'Source team has no valid leader')
     }
 
     const team: TeamAggregate = {
@@ -558,10 +558,10 @@ export class AgentTeamService extends Service {
     assertTeamMutable(current)
     assertRevision('team', current.revision, options.expectedRevision)
     if (current.members[successorSlotId] === undefined) {
-      throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${successorSlotId}'`)
+      throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${successorSlotId}'`)
     }
     if (current.leaderSlotId === successorSlotId) {
-      throw new AgentTeamError('INVALID_REQUEST', 'The selected member is already the team leader')
+      throw new HiveError('INVALID_REQUEST', 'The selected member is already the team leader')
     }
     const next = await this.store.updateTeam(teamId, team => ({
       ...team,
@@ -588,7 +588,7 @@ export class AgentTeamService extends Service {
     assertTeamMutable(team)
     assertRevision('team', team.revision, options.expectedRevision)
     if (team.state !== 'draft' && team.state !== 'active') {
-      throw new AgentTeamError('TEAM_NOT_ACTIVE', `Cannot add a member while team is '${team.state}'`)
+      throw new HiveError('TEAM_NOT_ACTIVE', `Cannot add a member while team is '${team.state}'`)
     }
     const assistant = requireAssistant(this.store, input.assistantId)
     const displayName = assistant.name
@@ -615,9 +615,9 @@ export class AgentTeamService extends Service {
     assertTeamMutable(team)
     assertRevision('team', team.revision, options.expectedRevision)
     const member = team.members[slotId]
-    if (member === undefined) throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+    if (member === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
     if (slotId === team.leaderSlotId) {
-      throw new AgentTeamError('MEMBER_IS_LEADER', 'Choose a successor before removing the current leader')
+      throw new HiveError('MEMBER_IS_LEADER', 'Choose a successor before removing the current leader')
     }
     assertMemberHasNoOpenTasks(team, slotId)
     if (team.state === 'draft') {
@@ -648,7 +648,7 @@ export class AgentTeamService extends Service {
     assertTeamMutable(team)
     assertRevision('team', team.revision, options.expectedRevision)
     if (confirmation !== team.name) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Team name confirmation does not match')
+      throw new HiveError('INVALID_REQUEST', 'Team name confirmation does not match')
     }
     return this.requireRuntime().resetTeam(teamId)
   }
@@ -679,7 +679,7 @@ export class AgentTeamService extends Service {
   ): Promise<void> {
     const team = requireTeam(this.store, teamId)
     if (team.members[slotId] === undefined) {
-      throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+      throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
     }
     await this.requireRuntime().respondToInteraction(teamId, slotId, interactionId, response)
   }
@@ -695,9 +695,9 @@ export class AgentTeamService extends Service {
     assertTeamMutable(team)
     assertRevision('team', team.revision, options.expectedRevision)
     const member = team.members[slotId]
-    if (member === undefined) throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+    if (member === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
     if (!this.ctx.permissionPresets.names.includes(permissionPresetId)) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'PERMISSION_PRESET_INVALID',
         `Unknown permission preset '${permissionPresetId}'`,
       )
@@ -736,7 +736,7 @@ export class AgentTeamService extends Service {
     assertTeamMutable(team)
     assertRevision('team', team.revision, options.expectedRevision)
     const member = team.members[slotId]
-    if (member === undefined) throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
+    if (member === undefined) throw new HiveError('MEMBER_NOT_FOUND', `Unknown member '${slotId}'`)
     await this.validateReasoningEffort(
       member.assistantSnapshot.provider,
       member.assistantSnapshot.model,
@@ -770,7 +770,7 @@ export class AgentTeamService extends Service {
   }
 
   publishAssistantBuilderConversation(conversation: AssistantBuilderConversationView): void {
-    const change: AgentTeamChange = {
+    const change: HiveChange = {
       cursor: ++this.cursor,
       entityType: 'assistant-builder',
       entityId: conversation.sessionId,
@@ -789,13 +789,13 @@ export class AgentTeamService extends Service {
    * in-app listing primitives a browser drives. Only the native shape answers
    * a one-shot request, so every other backend is reported as unsupported.
    * @returns the chosen absolute path, or null when the operator cancelled.
-   * @throws AgentTeamError when the Host offers no native chooser.
+   * @throws HiveError when the Host offers no native chooser.
    */
   async pickWorkspaceDirectory(): Promise<{ path: string | null }> {
     const picker: DirectoryPicker | undefined = this.ctx.directoryPicker
     const capability = picker?.capability()
     if (capability === undefined || capability.kind !== 'native') {
-      throw new AgentTeamError(
+      throw new HiveError(
         'INVALID_REQUEST',
         '当前 Harness 宿主未提供本机目录选择器，请手动输入工作目录',
       )
@@ -879,7 +879,7 @@ export class AgentTeamService extends Service {
     const team = requireTeam(this.store, teamId)
     assertRevision('team', team.revision, options.expectedRevision)
     if (confirmation !== team.name) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Team name confirmation does not match')
+      throw new HiveError('INVALID_REQUEST', 'Team name confirmation does not match')
     }
     if (team.state !== 'draft') return this.requireRuntime().dissolveTeam(teamId)
     await this.deleteTeamRecords(teamId)
@@ -897,7 +897,7 @@ export class AgentTeamService extends Service {
   getOperation(id: string): Operation {
     const operation = this.store.getOperation(id)
     if (operation === undefined) {
-      throw new AgentTeamError('INVALID_REQUEST', `Unknown operation '${id}'`)
+      throw new HiveError('INVALID_REQUEST', `Unknown operation '${id}'`)
     }
     return operation
   }
@@ -905,17 +905,17 @@ export class AgentTeamService extends Service {
   private async validateAssistantReferences(input: CreateAssistantInput): Promise<void> {
     const invalidSkill = input.skillAllowlist.find(name => !isSkillName(name))
     if (invalidSkill !== undefined) {
-      throw new AgentTeamError('SKILL_REFERENCE_INVALID', `Invalid Skill name '${invalidSkill}'`)
+      throw new HiveError('SKILL_REFERENCE_INVALID', `Invalid Skill name '${invalidSkill}'`)
     }
     const invalidMcpServer = input.mcpServers.find(name => !isMcpServerName(name))
     if (invalidMcpServer !== undefined) {
-      throw new AgentTeamError('MCP_REFERENCE_INVALID', `Invalid MCP Server name '${invalidMcpServer}'`)
+      throw new HiveError('MCP_REFERENCE_INVALID', `Invalid MCP Server name '${invalidMcpServer}'`)
     }
     await this.validateReasoningEffort(input.provider, input.model, input.reasoningEffort)
     try {
       await this.ctx.agentPresets.resolve(input.agentPresetId)
     } catch (error) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'PRESET_REFERENCE_INVALID',
         `Unknown agent preset '${input.agentPresetId}'`,
         undefined,
@@ -923,7 +923,7 @@ export class AgentTeamService extends Service {
       )
     }
     if (!this.ctx.permissionPresets.names.includes(input.permissionPresetId)) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'PERMISSION_PRESET_INVALID',
         `Unknown permission preset '${input.permissionPresetId}'`,
       )
@@ -933,7 +933,7 @@ export class AgentTeamService extends Service {
       const available = new Set(catalog.servers.map(server => server.name))
       const missing = input.mcpServers.filter(name => !available.has(name))
       if (missing.length > 0) {
-        throw new AgentTeamError(
+        throw new HiveError(
           'MCP_REFERENCE_INVALID',
           `Agent Preset '${input.agentPresetId}' cannot access MCP Server(s): ${missing.join(', ')}`,
           { missing },
@@ -951,7 +951,7 @@ export class AgentTeamService extends Service {
     if (reasoningEffort === undefined) return
     const supported = capabilities.reasoning?.efforts.some(effort => effort.id === reasoningEffort) ?? false
     if (!supported) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'MODEL_REFERENCE_INVALID',
         `Model '${provider}/${model}' does not support reasoning effort '${reasoningEffort}'`,
         {
@@ -976,18 +976,18 @@ export class AgentTeamService extends Service {
     try {
       await this.store.putActivity(activity)
     } catch (error) {
-      this.ctx.logger.warn('agent-team: activity write failed after primary mutation', error)
+      this.ctx.logger.warn('dsh-hive: activity write failed after primary mutation', error)
     }
   }
 
   private publish(
-    entityType: AgentTeamChange['entityType'],
+    entityType: HiveChange['entityType'],
     entityId: string,
     revision: number,
     kind: string,
     conversation?: MemberConversationView,
   ): void {
-    const change: AgentTeamChange = {
+    const change: HiveChange = {
       cursor: ++this.cursor,
       entityType,
       entityId,
@@ -999,7 +999,7 @@ export class AgentTeamService extends Service {
   }
 
   private requireRuntime(): TeamRuntime {
-    if (this.runtime === undefined) throw new Error('Agent Team runtime is not attached')
+    if (this.runtime === undefined) throw new Error('Hive runtime is not attached')
     return this.runtime
   }
 
@@ -1010,23 +1010,23 @@ export class AgentTeamService extends Service {
   }
 }
 
-function requireAssistant(store: AgentTeamStore, id: string): AssistantTemplate {
+function requireAssistant(store: HiveStore, id: string): AssistantTemplate {
   const assistant = store.getAssistant(id)
   if (assistant === undefined) {
-    throw new AgentTeamError('ASSISTANT_NOT_FOUND', `Unknown assistant '${id}'`)
+    throw new HiveError('ASSISTANT_NOT_FOUND', `Unknown assistant '${id}'`)
   }
   return assistant
 }
 
-function requireTeam(store: AgentTeamStore, id: string): TeamAggregate {
+function requireTeam(store: HiveStore, id: string): TeamAggregate {
   const team = store.getTeam(id)
-  if (team === undefined) throw new AgentTeamError('TEAM_NOT_FOUND', `Unknown team '${id}'`)
+  if (team === undefined) throw new HiveError('TEAM_NOT_FOUND', `Unknown team '${id}'`)
   return team
 }
 
 function assertRevision(entity: string, actual: number, expected?: number): void {
   if (expected !== undefined && expected !== actual) {
-    throw new AgentTeamError(
+    throw new HiveError(
       entity === 'assistant' ? 'ASSISTANT_REVISION_CONFLICT' : 'TEAM_REVISION_CONFLICT',
       `${entity} revision conflict: expected ${expected}, current ${actual}`,
       { expected, actual },
@@ -1036,7 +1036,7 @@ function assertRevision(entity: string, actual: number, expected?: number): void
 
 function assertTeamMutable(team: TeamAggregate): void {
   if (team.state === 'deleting' || team.state === 'delete_blocked') {
-    throw new AgentTeamError('TEAM_DELETING', `Team '${team.id}' is deleting`)
+    throw new HiveError('TEAM_DELETING', `Team '${team.id}' is deleting`)
   }
 }
 
@@ -1090,7 +1090,7 @@ function createMemberSlot(
     assistantSnapshot: snapshotAssistant(assistant),
     permissionPresetId: assistant.permissionPresetId,
     ...(assistant.reasoningEffort === undefined ? {} : { reasoningEffort: assistant.reasoningEffort }),
-    sessionId: `agent-team:${randomUUID()}`,
+    sessionId: `dsh-hive:${randomUUID()}`,
     desiredState,
     lastRuntimeState: desiredState === 'online' ? 'starting' : 'offline',
     joinedAt: now,
@@ -1111,7 +1111,7 @@ function cloneMemberSlot(source: TeamMemberSlot, now: string): TeamMemberSlot {
     },
     permissionPresetId: source.permissionPresetId,
     ...(source.reasoningEffort === undefined ? {} : { reasoningEffort: source.reasoningEffort }),
-    sessionId: `agent-team:${randomUUID()}`,
+    sessionId: `dsh-hive:${randomUUID()}`,
     desiredState: 'offline',
     lastRuntimeState: 'offline',
     joinedAt: now,
@@ -1130,7 +1130,7 @@ function assertMemberHasNoOpenTasks(team: TeamAggregate, slotId: string): void {
   const open = Object.values(team.tasks).filter(task =>
     task.ownerSlotId === slotId && !['completed', 'failed', 'cancelled'].includes(task.status))
   if (open.length > 0) {
-    throw new AgentTeamError(
+    throw new HiveError(
       'MEMBER_BUSY',
       'Reassign, complete, fail, or cancel this member’s open tasks before removal',
       { taskIds: open.map(task => task.id) },

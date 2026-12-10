@@ -14,9 +14,9 @@ import type {
   TeamView,
   TeamWorkbenchView,
 } from '../../transport/contracts.js'
-import { callAgentTeam, subscribeAgentTeamConversation } from '../api.js'
+import { callHive, subscribeHiveConversation } from '../api.js'
 import { AssistantPanel } from '../assistants/AssistantPanel.js'
-import css from '../AgentTeam.module.css'
+import css from '../Hive.module.css'
 import { CrownIcon } from '../icons/CrownIcon.js'
 import { memberStatusLabel, TASK_STATE_LABELS } from '../labels.js'
 import {
@@ -184,7 +184,7 @@ function TeamWorkbench({
   const load = useCallback(async () => {
     const generation = ++loadGeneration.current
     try {
-      const next = await callAgentTeam('team.workbench.get', { id: team.id })
+      const next = await callHive('team.workbench.get', { id: team.id })
       if (generation !== loadGeneration.current) return
       setSnapshot(next)
       setError(undefined)
@@ -195,7 +195,7 @@ function TeamWorkbench({
   }, [team.id])
 
   useEffect(() => { void load() }, [load, team.revision])
-  useEffect(() => subscribeAgentTeamConversation(team.id, conversation => {
+  useEffect(() => subscribeHiveConversation(team.id, conversation => {
     if (conversation !== undefined) {
       loadGeneration.current += 1
       setWorkspaceRefreshSignal(current => current + 1)
@@ -243,7 +243,7 @@ function TeamWorkbench({
     if (memberToRemove === undefined) return
     setMemberActionBusy(true)
     try {
-      await callAgentTeam('team.removeMember', {
+      await callHive('team.removeMember', {
         teamId: team.id,
         slotId: memberToRemove.id,
       }, team.revision)
@@ -468,7 +468,7 @@ function AddTeamMemberDialog({
   async function addMember(assistant: AssistantView): Promise<void> {
     setAddingAssistantId(assistant.id)
     try {
-      await callAgentTeam('team.addMember', {
+      await callHive('team.addMember', {
         teamId: team.id,
         value: { assistantId: assistant.id },
       }, team.revision)
@@ -624,12 +624,12 @@ function CloneTeamDialog({
     if (!name.trim() || !workspaceId) return
     setSaving(true)
     try {
-      const draft = await callAgentTeam('team.clone', {
+      const draft = await callHive('team.clone', {
         teamId: team.id,
         name,
         workspaceId,
       })
-      await callAgentTeam('team.start', { id: draft.id }, draft.revision)
+      await callHive('team.start', { id: draft.id }, draft.revision)
       setError(undefined)
       onClose()
       await onCreated(draft.id)
@@ -753,7 +753,7 @@ function TeamCard({
   async function dissolve(): Promise<void> {
     setBusy(true)
     try {
-      await callAgentTeam('team.dissolve', { teamId: team.id, confirmation: team.name })
+      await callHive('team.dissolve', { teamId: team.id, confirmation: team.name })
       setDissolveOpen(false)
       setError(undefined)
       await onChanged()
@@ -767,7 +767,7 @@ function TeamCard({
   async function resetTeam(): Promise<void> {
     setBusy(true)
     try {
-      await callAgentTeam('team.reset', { teamId: team.id, confirmation: team.name }, team.revision)
+      await callHive('team.reset', { teamId: team.id, confirmation: team.name }, team.revision)
       setResetOpen(false)
       setError(undefined)
       await onChanged()
@@ -782,7 +782,7 @@ function TeamCard({
     if (memberToRemove === undefined) return
     setBusy(true)
     try {
-      await callAgentTeam('team.removeMember', {
+      await callHive('team.removeMember', {
         teamId: team.id,
         slotId: memberToRemove.slotId,
       }, team.revision)
@@ -800,7 +800,7 @@ function TeamCard({
     if (successorSlotId === team.leaderSlotId) return
     setBusy(true)
     try {
-      await callAgentTeam('team.changeLeader', {
+      await callHive('team.changeLeader', {
         teamId: team.id,
         successorSlotId,
       }, team.revision)
@@ -1179,7 +1179,7 @@ function TeamForm({
     if (leaderKey === undefined || members.length === 0) return
     setSaving(true)
     try {
-      const draft = await callAgentTeam('team.createDraft', {
+      const draft = await callHive('team.createDraft', {
         name,
         workspaceId,
         directMemberChat,
@@ -1188,7 +1188,7 @@ function TeamForm({
           role: member.key === leaderKey ? 'leader' : 'member',
         })),
       })
-      await callAgentTeam('team.start', { id: draft.id }, draft.revision)
+      await callHive('team.start', { id: draft.id }, draft.revision)
       await onCreated(draft.id)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))

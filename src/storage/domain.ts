@@ -20,8 +20,8 @@ export type MessageId = string
 export type ActivityId = string
 export type OperationId = string
 
-export const agentTeamDomainSpec = defineDomain({
-  name: 'agent_team',
+export const hiveDomainSpec = defineDomain({
+  name: 'dsh_hive',
   version: 1,
   tables: {
     assistants: domainTable<AssistantId, AssistantTemplate>(assistantTemplateSchema),

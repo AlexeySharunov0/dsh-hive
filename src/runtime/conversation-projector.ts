@@ -8,7 +8,7 @@ import {
   type StreamChunk,
 } from '@deepseek-ai/dsh-llm'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import { isAgentTeamRelaySource } from '../domain/message-source.js'
+import { isHiveRelaySource } from '../domain/message-source.js'
 import type { TeamAggregate, TeamMessage } from '../domain/types.js'
 import type { ConversationNode, MemberConversationView } from '../transport/contracts.js'
 
@@ -394,7 +394,7 @@ function teamMessageNode(
 }
 
 function isVisibleUserSource(source: MessageSource): boolean {
-  return source.kind === 'user' || isAgentTeamRelaySource(source)
+  return source.kind === 'user' || isHiveRelaySource(source)
 }
 
 function textOf(blocks: readonly ContentBlock[]): string {

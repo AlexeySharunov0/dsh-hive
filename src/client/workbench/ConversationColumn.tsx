@@ -17,7 +17,7 @@ import type {
   TeamView,
   WorkspaceUploadView,
 } from '../../transport/contracts.js'
-import { callAgentTeam, uploadAgentTeamFile } from '../api.js'
+import { callHive, uploadHiveFile } from '../api.js'
 import {
   composerTriggerAt,
   matchingUserSkills,
@@ -109,7 +109,7 @@ export function ConversationColumn({
       ? reasoningEffortLabel(modelCapabilities.value, defaultReasoningEffort)
       : '默认'
   const skillNamesKey = member.assistantSnapshot.skillAllowlist.join('\u0000')
-  const composerMenuId = `agent-team-composer-menu-${member.id}`
+  const composerMenuId = `dsh-hive-composer-menu-${member.id}`
 
   useEffect(() => {
     setPermissionPresetId(member.permissionPresetId)
@@ -150,7 +150,7 @@ export function ConversationColumn({
       setComposerCandidates([])
       setComposerCandidatesLoading(true)
       const timer = window.setTimeout(() => {
-        void callAgentTeam('skill.catalog', {
+        void callHive('skill.catalog', {
           agentPresetId: member.assistantSnapshot.agentPresetId,
         }).then(catalog => {
           if (generation !== composerCandidateGeneration.current) return
@@ -177,7 +177,7 @@ export function ConversationColumn({
     setComposerCandidates([])
     setComposerCandidatesLoading(true)
     const timer = window.setTimeout(() => {
-      void callAgentTeam('team.workspace.search', {
+      void callHive('team.workspace.search', {
         teamId: team.id,
         query: composerTrigger.query,
         limit: 40,
@@ -250,7 +250,7 @@ export function ConversationColumn({
     setPendingMessages(current => [...current, pending])
     stickToBottom.current = true
     try {
-      const delivered = await callAgentTeam('team.message.send', {
+      const delivered = await callHive('team.message.send', {
         teamId: team.id,
         targetSlotId: member.id,
         content: message,
@@ -272,7 +272,7 @@ export function ConversationColumn({
     if (stopping) return
     setStopping(true)
     try {
-      await callAgentTeam('team.member.stop', { teamId: team.id, slotId: member.id })
+      await callHive('team.member.stop', { teamId: team.id, slotId: member.id })
       setError(undefined)
       await onSent()
     } catch (cause) {
@@ -288,7 +288,7 @@ export function ConversationColumn({
     setPermissionPresetId(nextPermissionPresetId)
     setChangingPermission(true)
     try {
-      await callAgentTeam('team.member.setPermissionPreset', {
+      await callHive('team.member.setPermissionPreset', {
         teamId: team.id,
         slotId: member.id,
         permissionPresetId: nextPermissionPresetId,
@@ -309,7 +309,7 @@ export function ConversationColumn({
     setReasoningEffort(nextReasoningEffort)
     setChangingReasoning(true)
     try {
-      await callAgentTeam('team.member.setReasoningEffort', {
+      await callHive('team.member.setReasoningEffort', {
         teamId: team.id,
         slotId: member.id,
         ...(nextReasoningEffort ? { reasoningEffort: nextReasoningEffort } : {}),
@@ -330,7 +330,7 @@ export function ConversationColumn({
     setUploadingFiles(true)
     try {
       const uploads: WorkspaceUploadView[] = []
-      for (const file of selected) uploads.push(await uploadAgentTeamFile(team.id, file))
+      for (const file of selected) uploads.push(await uploadHiveFile(team.id, file))
       let nextCursor = fileInsertionPoint.current.start
       setContent(current => {
         let nextValue = current
@@ -423,7 +423,7 @@ export function ConversationColumn({
                 key={interaction.id}
                 interaction={interaction}
                 onRespond={async response => {
-                  await callAgentTeam('team.interaction.respond', {
+                  await callHive('team.interaction.respond', {
                     teamId: team.id,
                     slotId: member.id,
                     interactionId: interaction.id,

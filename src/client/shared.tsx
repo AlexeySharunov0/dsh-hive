@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Modal, type MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives'
-import css from './AgentTeam.module.css'
+import css from './Hive.module.css'
 
 const DIALOG_EXIT_MS = 140
 

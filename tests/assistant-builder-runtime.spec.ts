@@ -26,8 +26,8 @@ describe('AssistantBuilderRuntime', () => {
       on: vi.fn(() => vi.fn()),
       sessionPersistence: {
         list: vi.fn(async () => [
-          { header: { id: 'agent-team:assistant-builder:history-1', createdAt } },
-          { header: { id: 'agent-team:assistant-builder:legacy-empty', createdAt: createdAt + 1 } },
+          { header: { id: 'dsh-hive:assistant-builder:history-1', createdAt } },
+          { header: { id: 'dsh-hive:assistant-builder:legacy-empty', createdAt: createdAt + 1 } },
         ]),
         open: vi.fn(async (id: string) => ({
           header: { id, createdAt },
@@ -47,7 +47,7 @@ describe('AssistantBuilderRuntime', () => {
 
     await expect(runtime.listConversations()).resolves.toEqual({
       items: [{
-        sessionId: 'agent-team:assistant-builder:history-1',
+        sessionId: 'dsh-hive:assistant-builder:history-1',
         title: '我需要一个负责 React 前端开发和代码审查的助手',
         createdAt: new Date(createdAt).toISOString(),
         updatedAt: new Date(events[0]!.time).toISOString(),
@@ -108,7 +108,7 @@ describe('AssistantBuilderRuntime', () => {
         set: vi.fn(),
       },
       sessionPersistence: {
-        list: vi.fn(async () => [{ header: { id: 'agent-team:assistant-builder' } }]),
+        list: vi.fn(async () => [{ header: { id: 'dsh-hive:assistant-builder' } }]),
       },
       sessions: { flush },
       logger: { warn: vi.fn() },
@@ -151,12 +151,12 @@ describe('AssistantBuilderRuntime', () => {
     })
     expect(ctx.agents.create).not.toHaveBeenCalled()
 
-    const initial = await runtime.getConversation('agent-team:assistant-builder')
-    await runtime.respondToInteraction('agent-team:assistant-builder', 'question:rpc-1', {
+    const initial = await runtime.getConversation('dsh-hive:assistant-builder')
+    await runtime.respondToInteraction('dsh-hive:assistant-builder', 'question:rpc-1', {
       kind: 'question',
       answers: [{ id: 'name', selected: ['Reviewer'] }],
     })
-    const switched = await runtime.configure('agent-team:assistant-builder', 'zai-coding-cn', 'glm-5.3')
+    const switched = await runtime.configure('dsh-hive:assistant-builder', 'zai-coding-cn', 'glm-5.3')
 
     expect(initial.configuration).toMatchObject({
       provider: 'deepseek-official',
@@ -165,7 +165,7 @@ describe('AssistantBuilderRuntime', () => {
     expect(first.dispose).toHaveBeenCalledOnce()
     expect(flush).toHaveBeenCalledWith(first.agent.session)
     expect(resume).toHaveBeenLastCalledWith(expect.objectContaining({
-      resumeSessionId: 'agent-team:assistant-builder',
+      resumeSessionId: 'dsh-hive:assistant-builder',
       agentOptions: { provider: 'zai-coding-cn', model: 'glm-5.3' },
     }))
     expect(switched.configuration).toMatchObject({
@@ -173,14 +173,14 @@ describe('AssistantBuilderRuntime', () => {
       model: 'glm-5.3',
     })
     expect(modelPreferences.setSelectedModel).toHaveBeenCalledWith(
-      'agent-team:assistant-builder',
+      'dsh-hive:assistant-builder',
       'zai-coding-cn',
       'glm-5.3',
     )
     expect(cwdVariable).toHaveBeenCalledWith('cwd', expect.any(Function))
     expect(restrict).toHaveBeenCalledWith({ deny: ['bash'] })
     expect(interactions.respond).toHaveBeenCalledWith(
-      'agent-team:assistant-builder',
+      'dsh-hive:assistant-builder',
       'question:rpc-1',
       { kind: 'question', answers: [{ id: 'name', selected: ['Reviewer'] }] },
     )
@@ -196,7 +196,7 @@ describe('AssistantBuilderRuntime', () => {
       modelPreferences,
       fakeInteractionBridge() as never,
     )
-    const restarted = await restartedRuntime.getConversation('agent-team:assistant-builder')
+    const restarted = await restartedRuntime.getConversation('dsh-hive:assistant-builder')
 
     expect(restarted.configuration).toMatchObject({
       provider: 'zai-coding-cn',
@@ -206,11 +206,11 @@ describe('AssistantBuilderRuntime', () => {
       agentOptions: { provider: 'zai-coding-cn', model: 'glm-5.3' },
     }))
 
-    await restartedRuntime.archiveConversation('agent-team:assistant-builder')
+    await restartedRuntime.archiveConversation('dsh-hive:assistant-builder')
 
-    expect(archiveSession).toHaveBeenCalledWith('agent-team:assistant-builder')
+    expect(archiveSession).toHaveBeenCalledWith('dsh-hive:assistant-builder')
     await expect(restartedRuntime.listConversations()).resolves.toEqual({ items: [], total: 0 })
-    await expect(restartedRuntime.getConversation('agent-team:assistant-builder'))
+    await expect(restartedRuntime.getConversation('dsh-hive:assistant-builder'))
       .rejects.toMatchObject({ code: 'INVALID_REQUEST' })
 
     const fresh = fakeHandle()
@@ -233,19 +233,19 @@ describe('AssistantBuilderRuntime', () => {
     const beforePreparation = userEvent(4, '确认创建')
     const pluginRelay = userEvent(6, '确认创建', {
       kind: 'plugin',
-      plugin: 'dsh-agent-team',
+      plugin: 'dsh-dsh-hive',
       form: 'relay',
     })
-    const agentTeamRelay = userEvent(8, '确认创建', {
-      kind: 'agent-team',
-      plugin: 'dsh-agent-team',
+    const hiveRelay = userEvent(8, '确认创建', {
+      kind: 'dsh-hive',
+      plugin: 'dsh-dsh-hive',
       form: 'relay',
     })
     const naturalConfirmation = userEvent(7, '没问题，就这样创建吧')
 
     expect(hasFreshAssistantDraftUserResponse([beforePreparation], 5)).toBe(false)
     expect(hasFreshAssistantDraftUserResponse([pluginRelay], 5)).toBe(false)
-    expect(hasFreshAssistantDraftUserResponse([agentTeamRelay], 5)).toBe(false)
+    expect(hasFreshAssistantDraftUserResponse([hiveRelay], 5)).toBe(false)
     expect(hasFreshAssistantDraftUserResponse([naturalConfirmation], 5)).toBe(true)
   })
 })
@@ -284,7 +284,7 @@ function fakeInteractionBridge() {
 function fakeHandle() {
   const events: SessionEvent[] = []
   const agent = {
-    id: 'agent-team:assistant-builder',
+    id: 'dsh-hive:assistant-builder',
     status: 'idle' as const,
     session: { snapshotEvents: () => events, header: {} },
     followup: vi.fn(),
@@ -321,7 +321,7 @@ function fakeAgentContext(
       variable,
       section: vi.fn(),
       assemble: vi.fn(async () => ({
-        sections: [{ name: 'agent-team:assistant-builder', text: 'Assistant Builder' }],
+        sections: [{ name: 'dsh-hive:assistant-builder', text: 'Assistant Builder' }],
       })),
     },
   }

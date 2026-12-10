@@ -1,29 +1,29 @@
-# DeepSeek Harness Agent Team
+# DeepSeek Harness Hive
 
 [English](./README.md) | 简体中文
 
-![Agent Team——独立 Agent，共享 Workspace](./demo/github-banner.png)
+![Hive——独立 Agent，共享 Workspace](./demo/github-banner.png)
 
-[![npm version](https://img.shields.io/npm/v/@limuyang2/dsh-agent-team.svg)](https://www.npmjs.com/package/@limuyang2/dsh-agent-team)
-[![license](https://img.shields.io/npm/l/@limuyang2/dsh-agent-team.svg)](https://www.npmjs.com/package/@limuyang2/dsh-agent-team)
+[![npm version](https://img.shields.io/npm/v/dsh-hive.svg)](https://www.npmjs.com/package/dsh-hive)
+[![license](https://img.shields.io/npm/l/dsh-hive.svg)](https://www.npmjs.com/package/dsh-hive)
 
 当前版本：`0.1.4`
 
 在 DeepSeek Harness 中组建由多个独立 AI Agent 构成的团队。你可以混用不同模型和 Provider，指定唯一 Leader，让每位成员拥有独立对话和上下文，同时在同一个 Workspace 中协作。
 
-Agent Team **不是 Subagent 方案**。每位成员都是独立的根级 Agent，拥有自己的模型、Session、上下文、权限、思考模式和工具调用；团队任务、消息和共享 Workspace 构成协作层。
+Hive **不是 Subagent 方案**。每位成员都是独立的根级 Agent，拥有自己的模型、Session、上下文、权限、思考模式和工具调用；团队任务、消息和共享 Workspace 构成协作层。
 
-![Agent Team 多成员工作台](./demo/4.png)
+![Hive 多成员工作台](./demo/4.png)
 
 ## 为什么选择独立 Agent 团队
 
-Agent Team 的核心理念是：**专业的事情交给专业的 Agent 做**。
+Hive 的核心理念是：**专业的事情交给专业的 Agent 做**。
 
 常见的父 Agent / Subagent 工作流会复用或继承较多父级运行配置。这样虽然方便，却容易让每个任务都携带同一套高成本模型、庞大工具目录和不断增长的上下文。例如，只是生成一条提交信息，也可能继续使用负责架构规划和复杂编码的高等级模型，造成不必要的成本。
 
-Agent Team 允许为每位成员设置明确、专注的配置：
+Hive 允许为每位成员设置明确、专注的配置：
 
-| 维度 | 常见父 Agent / Subagent 模式 | Agent Team |
+| 维度 | 常见父 Agent / Subagent 模式 | Hive |
 | --- | --- | --- |
 | 模型 | 通常复用父模型或统一模型策略 | 每位成员独立选择 Provider 和模型 |
 | Skills 与 MCP | 容易继承或暴露一套庞大工具目录 | 每个角色只加载自己需要的 Skills 和 MCP Servers |
@@ -33,7 +33,7 @@ Agent Team 允许为每位成员设置明确、专注的配置：
 
 这种隔离让 Leader 专注规划和验收，让专业成员专注执行；既减少无关工具选择和提示词负担，也避免整个团队的细节全部挤入单个 Agent，缓解上下文爆炸。成员之间只显式传递任务、进度和结果，不共享一份无限膨胀的对话历史。
 
-> 不同框架的 Subagent 行为并不完全相同。上面的对比针对常见的父级配置继承模式；Agent Team 的优势是把每位成员的模型、工具、权限和上下文隔离做成明确的产品能力。
+> 不同框架的 Subagent 行为并不完全相同。上面的对比针对常见的父级配置继承模式；Hive 的优势是把每位成员的模型、工具、权限和上下文隔离做成明确的产品能力。
 
 ### 示例：让合适的模型负责合适的任务
 
@@ -82,7 +82,7 @@ GPT Leader 的上下文只保留关键决策、任务状态和验收结果，不
 
 在 **设置 → Agent 团队** 中管理助手。每个助手可独立配置 Provider、模型、Agent Preset、默认权限、思考模式、Skills、MCP Servers 和角色规则。
 
-> **Skills 与 MCP 能力边界：** Agent Team 使用 DeepSeek Harness 标准接口提供的 Skills 和 MCP Servers。本插件不提供 Skills 或 MCP Servers 的安装、更新及生命周期管理能力。请先安装相应的 Harness 插件来管理这些资源；Agent Team 只负责让助手选择并使用当前 Profile 中已经可用的资源。
+> **Skills 与 MCP 能力边界：** Hive 使用 DeepSeek Harness 标准接口提供的 Skills 和 MCP Servers。本插件不提供 Skills 或 MCP Servers 的安装、更新及生命周期管理能力。请先安装相应的 Harness 插件来管理这些资源；Hive 只负责让助手选择并使用当前 Profile 中已经可用的资源。
 
 ![助手库](./demo/2.png)
 
@@ -117,7 +117,7 @@ npm install -g pnpm
 将插件安装到 Harness 的 `web` Profile：
 
 ```bash
-npx @deepseek-ai/dsh plugin --profile web add @limuyang2/dsh-agent-team
+npx @deepseek-ai/dsh plugin --profile web add dsh-hive
 ```
 
 启动 Harness：
@@ -130,20 +130,20 @@ npx @deepseek-ai/dsh web
 
 ### DeepSeek Harness Desktop
 
-使用下面的命令将确定版本的 Agent Team 安装到 DeepSeek Harness Desktop 管理的 Profile：
+使用下面的命令将确定版本的 Hive 安装到 DeepSeek Harness Desktop 管理的 Profile：
 
 ```bash
-dsh plugin add --save-exact @limuyang2/dsh-agent-team@0.1.4
+dsh plugin add --save-exact dsh-hive@0.1.4
 ```
 
 命令完成后完全退出并重新打开 DeepSeek Harness Desktop。`--save-exact` 会将 Desktop Profile 固定到经过验证的插件版本，避免自动升级到后续版本。
 
 ## 卸载
 
-先在运行 Harness 的终端按 `Ctrl+C` 停止服务，再从 `web` Profile 中移除 Agent Team：
+先在运行 Harness 的终端按 `Ctrl+C` 停止服务，再从 `web` Profile 中移除 Hive：
 
 ```bash
-npx @deepseek-ai/dsh plugin --profile web remove @limuyang2/dsh-agent-team
+npx @deepseek-ai/dsh plugin --profile web remove dsh-hive
 ```
 
 命令完成后重新启动 Harness。卸载插件不会修改 DeepSeek Harness 源码，也不会删除团队 Workspace 中的文件。
@@ -152,7 +152,7 @@ npx @deepseek-ai/dsh plugin --profile web remove @limuyang2/dsh-agent-team
 
 ### 1. 在 Harness 中准备模型
 
-先配置需要使用的 Provider、模型和凭据。Agent Team 读取当前 Profile 的模型目录，不保存 Provider API Key。
+先配置需要使用的 Provider、模型和凭据。Hive 读取当前 Profile 的模型目录，不保存 Provider API Key。
 
 > **Tips：为 GLM-5.3 开启思考模式**
 >
@@ -249,9 +249,9 @@ Leader 和成员通过明确的团队工具与消息通信：
 - 助手模板中的权限只是成员首次启动的默认权限。
 - 思考模式来源于 Harness 返回的模型能力，插件不会伪造模型不支持的参数。
 - MCP 凭据保留在 Harness Profile 中，助手模板只保存允许使用的 Server 名称。
-- 从 Workspace 外选择的文件会复制到 `.agent-team/uploads/`，确保 Agent 可以稳定读取。
+- 从 Workspace 外选择的文件会复制到 `.dsh-hive/uploads/`，确保 Agent 可以稳定读取。
 - “变更”页签要求 Workspace 本身是 Git 仓库，普通目录仍可浏览文件。
-- Harness 当前没有物理删除单个 Session 日志的公开 API。清空或解散后的旧 Session 不再由 Agent Team 恢复或使用，但日志可能继续保留在 Harness 存储中。
+- Harness 当前没有物理删除单个 Session 日志的公开 API。清空或解散后的旧 Session 不再由 Hive 恢复或使用，但日志可能继续保留在 Harness 存储中。
 
 ## 常见问题
 
@@ -288,9 +288,9 @@ Leader 和成员通过明确的团队工具与消息通信：
 
 ## 相关链接
 
-- [npm 包](https://www.npmjs.com/package/@limuyang2/dsh-agent-team)
-- [GitHub 仓库](https://github.com/limuyang2/agent-team)
-- [问题反馈](https://github.com/limuyang2/agent-team/issues)
+- [npm 包](https://www.npmjs.com/package/dsh-hive)
+- [GitHub 仓库](https://github.com/AlexeySharunov0/dsh-hive)
+- [问题反馈](https://github.com/AlexeySharunov0/dsh-hive/issues)
 
 ## License
 

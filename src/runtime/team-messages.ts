@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { freezeMessage, MessageId, type UserMessage } from '@deepseek-ai/dsh-llm'
 import { AGENT_TEAM_MESSAGE_SOURCE } from '../domain/message-source.js'
-import { AgentTeamError } from '../domain/errors.js'
+import { HiveError } from '../domain/errors.js'
 import type { TeamAggregate, TeamMessage } from '../domain/types.js'
 import { liveSessionEvents } from './session-log.js'
 
@@ -10,8 +10,8 @@ type TaskStatus = 'pending' | 'assigned' | 'running' | 'blocked' | 'completed' |
 
 export function requireMessageContent(value: string): string {
   const content = value.trim()
-  if (content.length === 0) throw new AgentTeamError('INVALID_REQUEST', 'Message content cannot be empty')
-  if (content.length > 100_000) throw new AgentTeamError('INVALID_REQUEST', 'Message content is too large')
+  if (content.length === 0) throw new HiveError('INVALID_REQUEST', 'Message content cannot be empty')
+  if (content.length > 100_000) throw new HiveError('INVALID_REQUEST', 'Message content is too large')
   return content
 }
 
@@ -35,7 +35,7 @@ export function createTaskDispatchMessage(input: {
   type: 'instruction' | 'progress' | 'result' | 'question' | 'warning'
   content: string
 }): TeamMessage {
-  const id = String(MessageId(`agent-team:${randomUUID()}`))
+  const id = String(MessageId(`dsh-hive:${randomUUID()}`))
   return createTeamMessage({
     id,
     teamId: input.team.id,
@@ -55,11 +55,11 @@ export function createSystemTeamMessage(input: {
   recipientSlotId: string
   content: string
 }): TeamMessage {
-  const id = String(MessageId(`agent-team:${randomUUID()}`))
+  const id = String(MessageId(`dsh-hive:${randomUUID()}`))
   return createTeamMessage({
     id,
     teamId: input.team.id,
-    sender: { kind: 'system', id: 'dsh-agent-team' },
+    sender: { kind: 'system', id: 'dsh-dsh-hive' },
     recipient: input.recipientSlotId === input.team.leaderSlotId
       ? { kind: 'leader', slotId: input.recipientSlotId }
       : { kind: 'member', slotId: input.recipientSlotId },

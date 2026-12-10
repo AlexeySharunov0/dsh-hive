@@ -1,29 +1,29 @@
-# Agent Team for DeepSeek Harness
+# Hive for DeepSeek Harness
 
 English | [简体中文](./README_CN.md)
 
-![Agent Team — Independent Agents, Shared Workspace](./demo/github-banner.png)
+![Hive — Independent Agents, Shared Workspace](./demo/github-banner.png)
 
-[![npm version](https://img.shields.io/npm/v/@limuyang2/dsh-agent-team.svg)](https://www.npmjs.com/package/@limuyang2/dsh-agent-team)
-[![license](https://img.shields.io/npm/l/@limuyang2/dsh-agent-team.svg)](https://www.npmjs.com/package/@limuyang2/dsh-agent-team)
+[![npm version](https://img.shields.io/npm/v/dsh-hive.svg)](https://www.npmjs.com/package/dsh-hive)
+[![license](https://img.shields.io/npm/l/dsh-hive.svg)](https://www.npmjs.com/package/dsh-hive)
 
 Current release: `0.1.4`
 
 Build teams of independent AI agents inside DeepSeek Harness. Mix models and providers, assign one Leader, and let every member work in its own conversation while sharing the same Workspace.
 
-Agent Team does **not** turn members into subagents. Every member is an independent root agent with its own model, session, context, permissions, reasoning mode, and tool activity. Team tasks, messages, and the shared Workspace provide the collaboration layer.
+Hive does **not** turn members into subagents. Every member is an independent root agent with its own model, session, context, permissions, reasoning mode, and tool activity. Team tasks, messages, and the shared Workspace provide the collaboration layer.
 
-![Agent Team workbench](./demo/4.png)
+![Hive workbench](./demo/4.png)
 
 ## Why Independent Agents Instead of One Overloaded Agent?
 
-Agent Team is designed around a simple idea: **give specialized work to a specialized agent**.
+Hive is designed around a simple idea: **give specialized work to a specialized agent**.
 
 A common parent/subagent workflow reuses or inherits much of the parent runtime configuration. That is convenient, but it can make every task carry the same expensive model, broad tool catalog, and growing context. A small commit-message task, for example, may still run through the same high-capability model used for architecture and implementation.
 
-Agent Team lets every member have an explicit, focused configuration:
+Hive lets every member have an explicit, focused configuration:
 
-| Concern | Common parent/subagent setup | Agent Team |
+| Concern | Common parent/subagent setup | Hive |
 | --- | --- | --- |
 | Model | Often reuses the parent model or one shared model policy | Choose a different provider and model for every member |
 | Skills and MCP | A broad catalog may be inherited or exposed everywhere | Give each role only the Skills and MCP Servers it needs |
@@ -33,7 +33,7 @@ Agent Team lets every member have an explicit, focused configuration:
 
 This separation keeps the Leader focused on planning and verification, keeps specialists focused on execution, reduces irrelevant tool choices, and prevents one agent's context from growing with every detail produced by the whole team. Members send tasks, progress, and results explicitly instead of sharing an ever-expanding conversation.
 
-> Subagent behavior varies by framework. The comparison above describes the common parent-inherited pattern; Agent Team's advantage is that model, tools, permissions, and context isolation are explicit product-level choices for every member.
+> Subagent behavior varies by framework. The comparison above describes the common parent-inherited pattern; Hive's advantage is that model, tools, permissions, and context isolation are explicit product-level choices for every member.
 
 ### Example: Use the Right Model for Each Job
 
@@ -80,9 +80,9 @@ Describe the role you need. The built-in assistant collects missing settings, pr
 
 ### Reusable Assistant Library
 
-Manage assistants under **Settings → Agent Team**. Each assistant can use a different provider, model, preset, default permission, reasoning mode, Skills, MCP Servers, and role instructions.
+Manage assistants under **Settings → Hive**. Each assistant can use a different provider, model, preset, default permission, reasoning mode, Skills, MCP Servers, and role instructions.
 
-> **Skills and MCP scope:** Agent Team uses Skills and MCP Servers exposed through the standard DeepSeek Harness interfaces. This plugin does not provide installation, updates, or lifecycle management for Skills or MCP Servers. Install the appropriate Harness plugins to manage those resources first; Agent Team only lets an assistant select and use the resources already available in the active Profile.
+> **Skills and MCP scope:** Hive uses Skills and MCP Servers exposed through the standard DeepSeek Harness interfaces. This plugin does not provide installation, updates, or lifecycle management for Skills or MCP Servers. Install the appropriate Harness plugins to manage those resources first; Hive only lets an assistant select and use the resources already available in the active Profile.
 
 ![Assistant library](./demo/2.png)
 
@@ -114,10 +114,10 @@ npm install -g pnpm
 
 ### DeepSeek Harness Web
 
-Install Agent Team into the Harness `web` Profile:
+Install Hive into the Harness `web` Profile:
 
 ```bash
-npx @deepseek-ai/dsh plugin --profile web add @limuyang2/dsh-agent-team
+npx @deepseek-ai/dsh plugin --profile web add dsh-hive
 ```
 
 Start Harness:
@@ -130,20 +130,20 @@ Open the URL printed by Harness, normally <http://127.0.0.1:3080/>. Restart Harn
 
 ### DeepSeek Harness Desktop
 
-Install the exact Agent Team release into the Profile managed by DeepSeek Harness Desktop:
+Install the exact Hive release into the Profile managed by DeepSeek Harness Desktop:
 
 ```bash
-dsh plugin add --save-exact @limuyang2/dsh-agent-team@0.1.4
+dsh plugin add --save-exact dsh-hive@0.1.4
 ```
 
 Quit and reopen DeepSeek Harness Desktop after the command completes. `--save-exact` keeps the Desktop Profile pinned to the tested plugin version instead of automatically moving to a newer release.
 
 ## Uninstallation
 
-Stop Harness with `Ctrl+C`, then remove Agent Team from the `web` Profile:
+Stop Harness with `Ctrl+C`, then remove Hive from the `web` Profile:
 
 ```bash
-npx @deepseek-ai/dsh plugin --profile web remove @limuyang2/dsh-agent-team
+npx @deepseek-ai/dsh plugin --profile web remove dsh-hive
 ```
 
 Restart Harness after the command completes. Removing the plugin does not modify DeepSeek Harness source code or delete files from your team Workspaces.
@@ -152,7 +152,7 @@ Restart Harness after the command completes. Removing the plugin does not modify
 
 ### 1. Configure Models in Harness
 
-Configure the providers, models, and credentials you want to use in Harness first. Agent Team reads the model catalog from the active Profile and never stores provider API keys.
+Configure the providers, models, and credentials you want to use in Harness first. Hive reads the model catalog from the active Profile and never stores provider API keys.
 
 > **Tip: enable Thinking Mode for GLM-5.3**
 >
@@ -182,7 +182,7 @@ Configure the providers, models, and credentials you want to use in Harness firs
 
 ### 2. Create Assistants
 
-Open **Settings → Agent Team** and choose one of the following:
+Open **Settings → Hive** and choose one of the following:
 
 - **Start Conversation** to design an assistant through chat.
 - **Create Manually** to configure all fields directly.
@@ -249,9 +249,9 @@ Assistant settings are snapshotted when a member joins a team. Editing an assist
 - The assistant's permission setting is only the member's initial default.
 - Reasoning options come from Harness model capabilities; unsupported options are not invented by the plugin.
 - MCP credentials remain in the Harness Profile. Assistant templates only store allowed server names.
-- Files selected from outside the Workspace are copied to `.agent-team/uploads/` so agents can access them reliably.
+- Files selected from outside the Workspace are copied to `.dsh-hive/uploads/` so agents can access them reliably.
 - The **Changes** view requires a Git Workspace. Normal folders still support file browsing.
-- Harness currently has no public API for physically deleting one session log. Reset or dissolved sessions are no longer restored or used by Agent Team, but old logs may remain in Harness storage.
+- Harness currently has no public API for physically deleting one session log. Reset or dissolved sessions are no longer restored or used by Hive, but old logs may remain in Harness storage.
 
 ## Troubleshooting
 
@@ -290,9 +290,9 @@ The detailed user guide is available in Chinese:
 
 ## Links
 
-- [npm package](https://www.npmjs.com/package/@limuyang2/dsh-agent-team)
-- [GitHub repository](https://github.com/limuyang2/agent-team)
-- [Issue tracker](https://github.com/limuyang2/agent-team/issues)
+- [npm package](https://www.npmjs.com/package/dsh-hive)
+- [GitHub repository](https://github.com/AlexeySharunov0/dsh-hive)
+- [Issue tracker](https://github.com/AlexeySharunov0/dsh-hive/issues)
 
 ## License
 

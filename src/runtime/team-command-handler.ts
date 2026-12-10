@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
-import { AgentTeamError } from '../domain/errors.js'
+import { HiveError } from '../domain/errors.js'
 import { AGENT_TEAM_MESSAGE_SOURCE } from '../domain/message-source.js'
-import type { AgentTeamService } from '../service/agent-team-service.js'
+import type { HiveService } from '../service/hive-service.js'
 import {
   assignmentContent,
   createTaskDispatchMessage,
@@ -21,7 +21,7 @@ interface TeamCommandPort {
 
 export class TeamCommandHandler {
   constructor(
-    private readonly service: AgentTeamService,
+    private readonly service: HiveService,
     private readonly port: TeamCommandPort,
   ) {}
 
@@ -32,10 +32,10 @@ export class TeamCommandHandler {
   ): Promise<{ taskId: string; status: string; deliveryState?: 'queued' | 'delivered' }> {
     const team = this.service.getTeam(teamId)
     if (team.leaderSlotId !== creatorSlotId) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Only the current team leader may create tasks')
+      throw new HiveError('INVALID_REQUEST', 'Only the current team leader may create tasks')
     }
     if (input.ownerSlotId !== undefined && team.members[input.ownerSlotId] === undefined) {
-      throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown task owner '${input.ownerSlotId}'`)
+      throw new HiveError('MEMBER_NOT_FOUND', `Unknown task owner '${input.ownerSlotId}'`)
     }
     const title = requireShortText(input.title, 'Task title', 500)
     const now = new Date().toISOString()
@@ -97,16 +97,16 @@ export class TeamCommandHandler {
   ): Promise<{ taskId: string; status: string; deliveryState?: 'queued' | 'delivered' }> {
     const team = this.service.getTeam(teamId)
     const task = team.tasks[input.taskId]
-    if (task === undefined) throw new AgentTeamError('INVALID_REQUEST', `Unknown task '${input.taskId}'`)
+    if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${input.taskId}'`)
     if (callerSlotId !== team.leaderSlotId && task.ownerSlotId !== callerSlotId) {
-      throw new AgentTeamError('INVALID_REQUEST', 'A member may update only its own task')
+      throw new HiveError('INVALID_REQUEST', 'A member may update only its own task')
     }
     if (input.ownerSlotId !== undefined) {
       if (callerSlotId !== team.leaderSlotId) {
-        throw new AgentTeamError('INVALID_REQUEST', 'Only the team leader may reassign tasks')
+        throw new HiveError('INVALID_REQUEST', 'Only the team leader may reassign tasks')
       }
       if (team.members[input.ownerSlotId] === undefined) {
-        throw new AgentTeamError('MEMBER_NOT_FOUND', `Unknown task owner '${input.ownerSlotId}'`)
+        throw new HiveError('MEMBER_NOT_FOUND', `Unknown task owner '${input.ownerSlotId}'`)
       }
     }
     const nextOwnerSlotId = input.ownerSlotId ?? task.ownerSlotId
@@ -177,10 +177,10 @@ export class TeamCommandHandler {
     const sender = team.members[senderSlotId]
     const recipient = team.members[recipientSlotId]
     if (sender === undefined || recipient === undefined) {
-      throw new AgentTeamError('MEMBER_NOT_FOUND', 'Sender or recipient is not a current team member')
+      throw new HiveError('MEMBER_NOT_FOUND', 'Sender or recipient is not a current team member')
     }
     if (senderSlotId !== team.leaderSlotId && recipientSlotId !== team.leaderSlotId && !team.directMemberChat) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Direct member-to-member messages are disabled')
+      throw new HiveError('INVALID_REQUEST', 'Direct member-to-member messages are disabled')
     }
     const content = requireMessageContent(rawContent)
     const relay = createUserMessage({
@@ -212,8 +212,8 @@ export class TeamCommandHandler {
 
 function requireShortText(value: string, label: string, maxLength: number): string {
   const normalized = value.trim()
-  if (normalized.length === 0) throw new AgentTeamError('INVALID_REQUEST', `${label} cannot be empty`)
-  if (normalized.length > maxLength) throw new AgentTeamError('INVALID_REQUEST', `${label} is too long`)
+  if (normalized.length === 0) throw new HiveError('INVALID_REQUEST', `${label} cannot be empty`)
+  if (normalized.length > maxLength) throw new HiveError('INVALID_REQUEST', `${label} is too long`)
   return normalized
 }
 

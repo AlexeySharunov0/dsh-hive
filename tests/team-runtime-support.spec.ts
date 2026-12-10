@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AgentTeamError } from '../src/domain/errors.js'
+import { HiveError } from '../src/domain/errors.js'
 import type { TeamAggregate, TeamMemberSlot } from '../src/domain/types.js'
 import {
   assignmentContent,
@@ -28,7 +28,7 @@ describe('team runtime support', () => {
 
   it('normalizes messages and maps task states to message types', () => {
     expect(requireMessageContent('  ready  ')).toBe('ready')
-    expect(() => requireMessageContent('   ')).toThrow(AgentTeamError)
+    expect(() => requireMessageContent('   ')).toThrow(HiveError)
     expect(teamMessageHeader('Coder', 'coder-slot')).toBe(
       '[Team message from Coder; slotId=coder-slot]',
     )

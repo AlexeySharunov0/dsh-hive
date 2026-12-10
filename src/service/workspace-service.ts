@@ -3,9 +3,9 @@ import type { Dirent } from 'node:fs'
 import { basename, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
-import { AgentTeamError } from '../domain/errors.js'
+import { HiveError } from '../domain/errors.js'
 import type { TeamAggregate } from '../domain/types.js'
-import type { AgentTeamStore } from '../storage/store.js'
+import type { HiveStore } from '../storage/store.js'
 import type {
   WorkspaceEntryView,
   WorkspaceGitDiffView,
@@ -20,7 +20,7 @@ export class WorkspaceService {
 
   constructor(
     private readonly ctx: Context,
-    private readonly store: AgentTeamStore,
+    private readonly store: HiveStore,
     onChange: (teamId: string) => void,
     onError: (teamId: string, error: unknown) => void,
   ) {
@@ -45,15 +45,15 @@ export class WorkspaceService {
 
   async list(teamId: string, rawPath = ''): Promise<WorkspaceEntryView[]> {
     const team = await this.requireWorkspace(teamId)
-    if (isAbsolute(rawPath)) throw new AgentTeamError('INVALID_REQUEST', 'Workspace path must be relative')
+    if (isAbsolute(rawPath)) throw new HiveError('INVALID_REQUEST', 'Workspace path must be relative')
     const root = await realpath(team.workspacePath)
     const requested = resolve(root, rawPath)
     if (requested !== root && !requested.startsWith(`${root}${sep}`)) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Workspace path escapes the team Workspace')
+      throw new HiveError('INVALID_REQUEST', 'Workspace path escapes the team Workspace')
     }
     const target = await realpath(requested)
     if (target !== root && !target.startsWith(`${root}${sep}`)) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Workspace path resolves outside the team Workspace')
+      throw new HiveError('INVALID_REQUEST', 'Workspace path resolves outside the team Workspace')
     }
     const entries = await readdir(target, { withFileTypes: true })
     return entries
@@ -131,7 +131,7 @@ export class WorkspaceService {
     try {
       return await readWorkspaceGitStatus(team.workspacePath)
     } catch (error) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'WORKSPACE_GIT_UNAVAILABLE',
         'Unable to read Git changes for this Workspace',
         undefined,
@@ -161,7 +161,7 @@ export class WorkspaceService {
           : await renderWorkspaceGitDiff(diff.patch, layout, theme),
       }
     } catch (error) {
-      throw new AgentTeamError(
+      throw new HiveError(
         'WORKSPACE_GIT_UNAVAILABLE',
         error instanceof Error ? error.message : 'Unable to read the Git diff for this Workspace',
         undefined,
@@ -173,11 +173,11 @@ export class WorkspaceService {
   async upload(teamId: string, rawName: string, data: Uint8Array): Promise<WorkspaceUploadView> {
     const team = await this.requireWorkspace(teamId)
     const root = await realpath(team.workspacePath)
-    const uploadDirectory = resolve(root, '.agent-team', 'uploads')
+    const uploadDirectory = resolve(root, '.dsh-hive', 'uploads')
     await mkdir(uploadDirectory, { recursive: true })
     const resolvedUploadDirectory = await realpath(uploadDirectory)
     if (!resolvedUploadDirectory.startsWith(`${root}${sep}`)) {
-      throw new AgentTeamError('INVALID_REQUEST', 'Workspace upload directory resolves outside the team Workspace')
+      throw new HiveError('INVALID_REQUEST', 'Workspace upload directory resolves outside the team Workspace')
     }
     const name = safeUploadName(rawName)
     for (let index = 0; index < 1_000; index += 1) {
@@ -205,15 +205,15 @@ export class WorkspaceService {
         throw error
       }
     }
-    throw new AgentTeamError('INVALID_REQUEST', `Unable to allocate a unique upload name for '${name}'`)
+    throw new HiveError('INVALID_REQUEST', `Unable to allocate a unique upload name for '${name}'`)
   }
 
   private async requireWorkspace(teamId: string): Promise<TeamAggregate> {
     const team = this.store.getTeam(teamId)
-    if (team === undefined) throw new AgentTeamError('TEAM_NOT_FOUND', `Unknown team '${teamId}'`)
+    if (team === undefined) throw new HiveError('TEAM_NOT_FOUND', `Unknown team '${teamId}'`)
     const workspace = this.ctx.workspaceRegistry.get(WorkspaceId(team.workspaceId))
     if (workspace === undefined || await workspace.status() !== 'ok' || workspace.path !== team.workspacePath) {
-      throw new AgentTeamError('WORKSPACE_UNAVAILABLE', `Workspace '${team.workspaceId}' is unavailable or changed`)
+      throw new HiveError('WORKSPACE_UNAVAILABLE', `Workspace '${team.workspaceId}' is unavailable or changed`)
     }
     this.watch(team.id, team.workspacePath)
     return team
@@ -236,7 +236,7 @@ function safeUploadName(rawName: string): string {
     .replace(/[\u0000-\u001f\u007f]/g, '_')
     .trim()
   if (name.length === 0 || name === '.' || name === '..') {
-    throw new AgentTeamError('INVALID_REQUEST', 'Uploaded file name is invalid')
+    throw new HiveError('INVALID_REQUEST', 'Uploaded file name is invalid')
   }
   const extension = extname(name).slice(0, 40)
   const stem = name.slice(0, name.length - extension.length).slice(0, 180) || 'file'

@@ -15,19 +15,19 @@ import type {} from '@deepseek-ai/dsh-user-questions'
 import type {} from '@deepseek-ai/dsh-workspace'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from './domain/message-source.js'
-import { Config, type Config as AgentTeamConfig } from './config.js'
-import { AgentTeamService } from './service/agent-team-service.js'
+import { Config, type Config as HiveConfig } from './config.js'
+import { HiveService } from './service/hive-service.js'
 import { AssistantBuilderRuntime } from './runtime/assistant-builder-runtime.js'
 import { TeamRuntime } from './runtime/team-runtime.js'
-import { agentTeamDomainSpec } from './storage/domain.js'
+import { hiveDomainSpec } from './storage/domain.js'
 import {
   assistantBuilderPreferencesDomainSpec,
   DomainAssistantBuilderModelPreferenceStore,
 } from './storage/assistant-builder-preferences.js'
-import { DomainAgentTeamStore } from './storage/store.js'
+import { DomainHiveStore } from './storage/store.js'
 import { registerWebTransport } from './transport/web.js'
 
-export const name = 'agent-team'
+export const name = 'dsh-hive'
 export const inject = [
   'agents',
   'agentPresets',
@@ -46,8 +46,8 @@ export const inject = [
 ]
 export { Config }
 
-export async function apply(ctx: Context, config: AgentTeamConfig): Promise<void> {
-  const domain = await ctx.storageDomain.open(agentTeamDomainSpec)
+export async function apply(ctx: Context, config: HiveConfig): Promise<void> {
+  const domain = await ctx.storageDomain.open(hiveDomainSpec)
   const assistantBuilderPreferencesDomain = await ctx.storageDomain
     .open(assistantBuilderPreferencesDomainSpec)
     .catch(async error => {
@@ -57,13 +57,13 @@ export async function apply(ctx: Context, config: AgentTeamConfig): Promise<void
   let runtime: TeamRuntime | undefined
   let assistantBuilderRuntime: AssistantBuilderRuntime | undefined
   let transport: ReturnType<typeof registerWebTransport> | undefined
-  let service: AgentTeamService | undefined
+  let service: HiveService | undefined
   try {
-    const store = new DomainAgentTeamStore(domain)
+    const store = new DomainHiveStore(domain)
     const assistantBuilderModelPreferences = new DomainAssistantBuilderModelPreferenceStore(
       assistantBuilderPreferencesDomain,
     )
-    service = new AgentTeamService(ctx, config, store)
+    service = new HiveService(ctx, config, store)
     runtime = new TeamRuntime(ctx, config, service)
     assistantBuilderRuntime = new AssistantBuilderRuntime(
       ctx,
@@ -82,7 +82,7 @@ export async function apply(ctx: Context, config: AgentTeamConfig): Promise<void
       await runtime?.dispose()
       await assistantBuilderPreferencesDomain.close()
       await domain.close()
-    }, 'agent-team: ordered shutdown')
+    }, 'dsh-hive: ordered shutdown')
     await runtime.recoverTeams()
     runtime.startInteractionBridge()
     service.startWorkspaceTracking()
@@ -97,6 +97,6 @@ export async function apply(ctx: Context, config: AgentTeamConfig): Promise<void
   }
 }
 
-export { AgentTeamError } from './domain/errors.js'
+export { HiveError } from './domain/errors.js'
 export type * from './domain/types.js'
-export type { AgentTeamChange, CatalogSnapshot } from './service/agent-team-service.js'
+export type { HiveChange, CatalogSnapshot } from './service/hive-service.js'
