@@ -140,7 +140,7 @@ export function HiveOverlay({
   if (!visible) return null
 
   return (
-    <section className={css.fullscreenWorkbench} aria-label={t('Agent 团队工作台')}>
+    <section className={`${css.fullscreenWorkbench} ${navigatorOpen ? '' : css.fullscreenWorkbenchWide}`} aria-label={t('Agent 团队工作台')}>
       {navigatorOpen && <aside className={css.teamNavigator} aria-label={t('团队列表')}>
         <div className={css.teamNavigatorHeader}>
           <button
