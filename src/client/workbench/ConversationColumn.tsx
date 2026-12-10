@@ -83,6 +83,7 @@ export function ConversationColumn({
   const [composerCandidatesLoading, setComposerCandidatesLoading] = useState(false)
   const [composerCandidatesError, setComposerCandidatesError] = useState<string>()
   const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [composerOpen, setComposerOpen] = useState(member.role === 'leader')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const composerTriggerOptionsRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -92,7 +93,9 @@ export function ConversationColumn({
   const composing = useRef(false)
   const sendInFlight = useRef(false)
   const composerCandidateGeneration = useRef(0)
-  const canChat = team.state === 'active' && (member.role === 'leader' || team.directMemberChat)
+  const isLeader = member.role === 'leader'
+  const canChat = team.state === 'active' && (isLeader || team.directMemberChat)
+  const showComposer = isLeader || expanded || composerOpen
   const running = conversation?.status === 'running'
   const visibleNodes = mergeConversationNodes(conversation?.nodes ?? [], pendingMessages)
   const pendingInteractions = conversation?.pendingInteractions ?? []
@@ -121,6 +124,12 @@ export function ConversationColumn({
   useEffect(() => {
     setReasoningEffort(member.reasoningEffort ?? '')
   }, [member.reasoningEffort])
+
+  useEffect(() => {
+    if (!composerOpen) return
+    const frame = requestAnimationFrame(() => { textareaRef.current?.focus() })
+    return () => { cancelAnimationFrame(frame) }
+  }, [composerOpen])
 
   useEffect(() => {
     const committedIds = new Set(conversation?.nodes.map(node => node.id) ?? [])
@@ -438,7 +447,28 @@ export function ConversationColumn({
             ))}
           </>}
       </div>
-      <form className={css.composer} onSubmit={(event) => { void send(event) }}>
+      {!showComposer && (
+        <div className={css.composerCollapsed}>
+          <span>
+            {team.directMemberChat
+              ? t('Waiting for the leader to assign work')
+              : t('Waiting for the leader')}
+          </span>
+          {team.directMemberChat && team.state === 'active' && (
+            <button
+              type="button"
+              className={css.composerCollapsedButton}
+              onClick={() => { setComposerOpen(true) }}
+            >
+              {t('Message {name}', { name: member.displayName })}
+            </button>
+          )}
+        </div>
+      )}
+      <form
+        className={`${css.composer} ${showComposer ? '' : css.composerHidden}`}
+        onSubmit={(event) => { void send(event) }}
+      >
         {templatesOpen && (
           <div className={css.templateMenu} role="menu" aria-label={t('Message templates')}>
             <div className={css.composerTriggerHeading}>

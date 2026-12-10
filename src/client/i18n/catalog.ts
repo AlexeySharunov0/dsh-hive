@@ -436,4 +436,8 @@ export const catalog: Record<string, Translation> = {
 
   'Start here: what should the team do?': { zh: '从这里开始：团队要完成什么？', ru: 'Начните здесь: что должна сделать команда?' },
   'Type the task into the {name} column to start — the leader assigns the work.': { zh: '在 {name} 一栏输入任务即可开始，Leader 会分派工作。', ru: 'Напишите задачу в колонку {name} — лидер распределит работу.' },
+
+  'Waiting for the leader to assign work': { zh: '等待 Leader 分配任务', ru: 'Ждёт задачу от лидера' },
+  'Waiting for the leader': { zh: '等待 Leader', ru: 'Ждёт лидера' },
+  'Message {name}': { zh: '给 {name} 发消息', ru: 'Написать {name}' },
 }

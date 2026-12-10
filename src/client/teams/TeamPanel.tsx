@@ -234,7 +234,7 @@ function TeamWorkbench({
   const [managementOpen, setManagementOpen] = useState(false)
   const [addMemberOpen, setAddMemberOpen] = useState(false)
   const [expandedSlotId, setExpandedSlotId] = useState<string>()
-  const [workspaceVisible, setWorkspaceVisible] = useState(true)
+  const [workspaceVisible, setWorkspaceVisible] = useState(false)
   const [workspaceRefreshSignal, setWorkspaceRefreshSignal] = useState(0)
   const refreshTimer = useRef<ReturnType<typeof setTimeout>>()
   const loadGeneration = useRef(0)

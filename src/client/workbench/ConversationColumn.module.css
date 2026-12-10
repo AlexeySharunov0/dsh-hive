@@ -1419,3 +1419,44 @@
   flex-wrap: wrap;
   row-gap: 6px;
 }
+
+
+/* Members do not need a permanent composer: the leader owns the goal, and a
+   direct message is one click away when the team allows it. */
+
+.composerHidden {
+  display: none;
+}
+
+.composerCollapsed {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 12px 12px;
+  padding: 7px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.composerCollapsedButton {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.composerCollapsedButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
