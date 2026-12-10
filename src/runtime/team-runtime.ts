@@ -186,6 +186,12 @@ export class TeamRuntime {
     })
   }
 
+  /** A person cancelling from the inspector; the leader identity carries that authority. */
+  async cancelUserTask(teamId: string, taskId: string): Promise<void> {
+    const team = this.service.getTeam(teamId)
+    await this.commands.updateTask(teamId, team.leaderSlotId, { taskId, status: 'cancelled' })
+  }
+
   async decideTaskApproval(
     teamId: string,
     taskId: string,

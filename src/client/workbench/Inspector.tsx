@@ -164,10 +164,23 @@ function TasksPanel({
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
   const tasks = snapshot?.tasks ?? []
-  const active = tasks.filter(task => ['pending', 'assigned', 'running'].includes(task.status))
+  const active = tasks.filter(task => ['pending', 'assigned', 'running', 'review'].includes(task.status))
   const waiting = tasks.filter(task => task.approval === 'pending')
   const blocked = tasks.filter(task => task.status === 'blocked' && task.approval !== 'pending')
   const done = tasks.filter(task => ['completed', 'failed', 'cancelled'].includes(task.status))
+
+  async function cancelTask(task: TeamTaskView): Promise<void> {
+    setBusy(task.id)
+    try {
+      await callHive('team.task.cancel', { teamId: team.id, taskId: task.id })
+      setError(undefined)
+      await onReload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setBusy(undefined)
+    }
+  }
 
   async function decide(task: TeamTaskView, decision: 'approve' | 'reject'): Promise<void> {
     setBusy(task.id)
@@ -211,10 +224,10 @@ function TasksPanel({
           <TaskGroup title={t('Waiting for approval')} tone="warning" tasks={waiting} team={team} {...(busy === undefined ? {} : { busy })} onDecide={decide} />
         )}
         {blocked.length > 0 && (
-          <TaskGroup title={t('Blocked')} tone="muted" tasks={blocked} team={team} />
+          <TaskGroup title={t('Blocked')} tone="muted" tasks={blocked} team={team} {...(busy === undefined ? {} : { busy })} onCancel={cancelTask} />
         )}
         {active.length > 0 && (
-          <TaskGroup title={t('In progress')} tone="active" tasks={active} team={team} />
+          <TaskGroup title={t('In progress')} tone="active" tasks={active} team={team} {...(busy === undefined ? {} : { busy })} onCancel={cancelTask} />
         )}
         {done.length > 0 && (
           <TaskGroup title={t('Finished')} tone="muted" tasks={done} team={team} />
@@ -234,6 +247,7 @@ function TaskGroup({
   team,
   busy,
   onDecide,
+  onCancel,
 }: {
   title: string
   tone: 'warning' | 'active' | 'muted'
@@ -241,6 +255,7 @@ function TaskGroup({
   team: TeamView
   busy?: string
   onDecide?: (task: TeamTaskView, decision: 'approve' | 'reject') => Promise<void>
+  onCancel?: (task: TeamTaskView) => Promise<void>
 }): JSX.Element {
   return (
     <section className={css.taskGroup}>
@@ -281,6 +296,20 @@ function TaskGroup({
                 >{t('Approve')}</button>
               </div>
             )}
+            {task.approval !== 'pending'
+              && onCancel !== undefined
+              && task.status !== 'completed'
+              && task.status !== 'failed'
+              && task.status !== 'cancelled' && (
+                <div className={css.taskActions}>
+                  <button
+                    type="button"
+                    className={css.rejectButton}
+                    disabled={busy === task.id}
+                    onClick={() => { void onCancel(task) }}
+                  >{t('取消')}</button>
+                </div>
+              )}
           </li>
         ))}
       </ul>

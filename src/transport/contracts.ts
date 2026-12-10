@@ -59,6 +59,7 @@ export const HIVE_METHODS = [
   'team.ui.setVisible',
   'team.task.create',
   'team.task.decide',
+  'team.task.cancel',
   'team.workspace.read',
   'team.memory.set',
   'team.templates',
@@ -543,6 +544,7 @@ export interface HiveRequestMap {
     payload: { teamId: string; taskId: string; decision: 'approve' | 'reject' }
     result: TeamWorkbenchView
   }
+  'team.task.cancel': { payload: { teamId: string; taskId: string }; result: null }
   'team.workspace.read': {
     payload: { teamId: string; path: string }
     result: WorkspaceFileView

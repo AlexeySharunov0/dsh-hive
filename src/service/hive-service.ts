@@ -1081,6 +1081,11 @@ export class HiveService extends Service {
     return this.getWorkbench(teamId)
   }
 
+  async cancelUserTask(teamId: string, taskId: string): Promise<void> {
+    requireTeam(this.store, teamId)
+    await this.requireRuntime().cancelUserTask(teamId, taskId)
+  }
+
   async decideTaskApproval(
     teamId: string,
     taskId: string,

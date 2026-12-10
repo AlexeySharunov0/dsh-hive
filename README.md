@@ -131,7 +131,8 @@ Removing the plugin never touches your workspaces.
   open model settings (permission and thinking mode).
 - **Permission and thinking mode** apply to the selected member from the next turn.
 - **Inspector** (bottom): tasks, timeline, usage, memory and health. Drag its top
-  edge to resize; the height is remembered.
+  edge to resize; the height is remembered. Tasks under review stay in progress and
+  can be cancelled there by the user.
 - **Workspace** (right): file tree, search, preview, Git changes and diffs.
 
 ## Chatting in the normal Harness chat

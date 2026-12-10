@@ -466,6 +466,11 @@ async function dispatch(service: HiveService, request: HiveRequest): Promise<unk
         ...(payload.requiresApproval === undefined ? {} : { requiresApproval: payload.requiresApproval }),
       })
     }
+    case 'team.task.cancel': {
+      const payload = z.object({ teamId: z.string().min(1), taskId: z.string().min(1) }).strict().parse(request.payload)
+      await service.cancelUserTask(payload.teamId, payload.taskId)
+      return null
+    }
     case 'team.task.decide': {
       const payload = z.object({
         teamId: z.string().min(1),
