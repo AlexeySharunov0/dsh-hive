@@ -1,298 +1,155 @@
 # Hive for DeepSeek Harness
 
-English | [简体中文](./README_CN.md)
+Hive turns several independent agents into a team that shares one workspace. Every
+member keeps its own model, session, context, permissions, Skills and MCP servers,
+so a planner can run on a strong model while implementation runs on a cheaper one.
 
-![Hive — Independent Agents, Shared Workspace](./demo/github-banner.png)
+Unlike a subagent tree, members are **not** children of the Leader. They are root
+agents with their own identity and context; the team provides the coordination
+layer: a task board, a durable mailbox and a shared working directory.
 
-[![npm version](https://img.shields.io/npm/v/dsh-hive.svg)](https://www.npmjs.com/package/dsh-hive)
-[![license](https://img.shields.io/npm/l/dsh-hive.svg)](https://www.npmjs.com/package/dsh-hive)
+## Why a team instead of one agent
 
-Current release: `0.1.4`
-
-Build teams of independent AI agents inside DeepSeek Harness. Mix models and providers, assign one Leader, and let every member work in its own conversation while sharing the same Workspace.
-
-Hive does **not** turn members into subagents. Every member is an independent root agent with its own model, session, context, permissions, reasoning mode, and tool activity. Team tasks, messages, and the shared Workspace provide the collaboration layer.
-
-![Hive workbench](./demo/4.png)
-
-## Why Independent Agents Instead of One Overloaded Agent?
-
-Hive is designed around a simple idea: **give specialized work to a specialized agent**.
-
-A common parent/subagent workflow reuses or inherits much of the parent runtime configuration. That is convenient, but it can make every task carry the same expensive model, broad tool catalog, and growing context. A small commit-message task, for example, may still run through the same high-capability model used for architecture and implementation.
-
-Hive lets every member have an explicit, focused configuration:
-
-| Concern | Common parent/subagent setup | Hive |
+| Concern | Single agent | Hive |
 | --- | --- | --- |
-| Model | Often reuses the parent model or one shared model policy | Choose a different provider and model for every member |
-| Skills and MCP | A broad catalog may be inherited or exposed everywhere | Give each role only the Skills and MCP Servers it needs |
-| Context | Planning, execution, tool output, and results accumulate together | Every member has an isolated Session and context window |
-| Cost | Simple work may still consume an expensive general model | Route routine work to smaller or specialized models |
-| Permissions | One broad permission policy can spread across the workflow | Set least-privilege defaults and runtime permissions per member |
+| Model | One model pays for every step | Each role can use a different model |
+| Context | Planning, code and review pile up together | Each member has its own context window |
+| Tools | One broad catalog for everything | Per-role Skills and MCP servers |
+| Permissions | One policy for the whole session | Reviewers can stay read-only |
+| Cost | Every step uses the most expensive model | Routine work goes to a small model |
 
-This separation keeps the Leader focused on planning and verification, keeps specialists focused on execution, reduces irrelevant tool choices, and prevents one agent's context from growing with every detail produced by the whole team. Members send tasks, progress, and results explicitly instead of sharing an ever-expanding conversation.
+## What is inside
 
-> Subagent behavior varies by framework. The comparison above describes the common parent-inherited pattern; Hive's advantage is that model, tools, permissions, and context isolation are explicit product-level choices for every member.
-
-### Example: Use the Right Model for Each Job
-
-Consider a software development team with three specialized members:
-
-| Role | Model | Focused configuration |
-| --- | --- | --- |
-| Architecture Leader | GPT | Understand the requirement, design the solution, split work, coordinate members, and verify results |
-| Coding Agent | GLM | Load coding Skills and development MCP tools, modify the Workspace, and run tests |
-| Commit Assistant | DeepSeek Flash | Read Git status and diffs, then generate a Conventional Commit message with read-only permission |
-
-The GPT Leader spends its context on decisions and verification instead of every implementation detail. GLM receives the codebase context and tools required for execution. DeepSeek Flash handles the narrow commit task quickly without paying for the Leader's higher-capability model or loading the coding agent's large tool catalog.
-
-The collaboration flow is explicit:
-
-```text
-User goal → GPT Leader plans and assigns work
-          → GLM Coding Agent implements and reports test results
-          → GPT Leader verifies the result
-          → DeepSeek Flash Commit Assistant summarizes the Git diff
-```
-
-## What You Can Do
-
-- Create reusable assistants for planning, coding, testing, review, documentation, or any other role.
-- Mix providers and models in one team—for example, a Codex Leader with GLM coding members.
-- Create assistants manually or describe a role to the built-in **Team Agent Assistant**.
-- Add the same assistant more than once; every selection becomes an independent team member.
-- Watch all members side by side with streaming output, Markdown, Think blocks, and tool calls.
-- Let the Leader create tasks, assign members, track progress, and collect results.
-- Send messages directly to the Leader or, when enabled, to regular members.
-- Change a member's permission preset and reasoning mode for the current session.
-- Inspect loaded Skills, context usage, token statistics, and cache hit rate.
-- Browse shared Workspace files and preview Git changes and diffs.
-- Add or remove members, change the Leader, reset all contexts, or dissolve a team.
-
-## Screenshots
-
-### Create an Assistant by Conversation
-
-Describe the role you need. The built-in assistant collects missing settings, prepares the long-term instructions, and creates the assistant only after your confirmation.
-
-![Create an assistant by conversation](./demo/1.png)
-
-### Reusable Assistant Library
-
-Manage assistants under **Settings → Hive**. Each assistant can use a different provider, model, preset, default permission, reasoning mode, Skills, MCP Servers, and role instructions.
-
-> **Skills and MCP scope:** Hive uses Skills and MCP Servers exposed through the standard DeepSeek Harness interfaces. This plugin does not provide installation, updates, or lifecycle management for Skills or MCP Servers. Install the appropriate Harness plugins to manage those resources first; Hive only lets an assistant select and use the resources already available in the active Profile.
-
-![Assistant library](./demo/2.png)
-
-### Build a Team
-
-Select members, assign exactly one Leader, choose a Workspace, and decide whether direct communication with regular members is allowed.
-
-![Build a team](./demo/3.png)
-
-### Floating Team Launcher
-
-A compact floating button opens the full-screen Team workbench without competing with sidebar extensions from other Harness clients. Hover over it or drag it to reveal the label. Drop it at either screen edge to collapse it toward that edge; the last position is remembered locally. Create teams and switch between them from the workbench navigator.
-
-![Floating Team launcher](./demo/5.png)
+- **Independent members.** Each member is a real Harness session with its own provider,
+  model, reasoning mode, permission preset, Skills and MCP servers.
+- **Shared task board.** Tasks have owners, dependencies, file scopes and an optional
+  approval gate. Tasks waiting for a dependency are released automatically.
+- **Team memory.** `.dsh-hive/memory.md` is added to every member prompt, so decisions
+  and conventions survive a reset.
+- **Workbench.** Member conversations side by side, plus an inspector with tasks,
+  timeline, token usage, the shared memory and health checks.
+- **Workspace panel.** Browse and search files, preview text files and review Git
+  diffs without leaving the workbench.
+- **Live alerts.** A counter on the launcher, a warning dot on tabs, the window title
+  and optional desktop notifications when a member needs an answer.
+- **Templates.** Development, review, docs and research teams are two clicks away.
+- **Portable teams.** Export a team to JSON and import it on another machine.
+- **English, Chinese and Russian UI** with a per-browser switch.
 
 ## Requirements
 
 - Node.js `22.19.0+` or `24.0.0+`
-- DeepSeek Harness `0.1.1-rc.2`
-- `pnpm` available on `PATH` (Harness uses it to manage Profile plugins)
-
-Install pnpm if necessary:
+- DeepSeek Harness `0.2.x` (`0.2.0-rc.2` or newer in the 0.2 line)
+- `pnpm` on `PATH` (Harness uses it to install plugins)
 
 ```bash
 npm install -g pnpm
 ```
 
-## Installation
+## Install
 
-### DeepSeek Harness Web
-
-Install Hive into the Harness `web` Profile:
+Web profile:
 
 ```bash
 npx @deepseek-ai/dsh plugin --profile web add dsh-hive
-```
-
-Start Harness:
-
-```bash
 npx @deepseek-ai/dsh web
 ```
 
-Open the URL printed by Harness, normally <http://127.0.0.1:3080/>. Restart Harness after installing or replacing the plugin.
-
-### DeepSeek Harness Desktop
-
-Install the exact Hive release into the Profile managed by DeepSeek Harness Desktop:
+Desktop: install the exact build into the profile the app manages, then restart the app.
 
 ```bash
-dsh plugin add --save-exact dsh-hive@0.1.4
+dsh plugin add --save-exact dsh-hive@0.2.0
 ```
 
-Quit and reopen DeepSeek Harness Desktop after the command completes. `--save-exact` keeps the Desktop Profile pinned to the tested plugin version instead of automatically moving to a newer release.
+Remove it again with `npx @deepseek-ai/dsh plugin --profile web remove dsh-hive`;
+removing the plugin never touches your workspaces.
 
-## Uninstallation
+## Quick start
 
-Stop Harness with `Ctrl+C`, then remove Hive from the `web` Profile:
+1. Open **Settings → Hive** and check the health panel: provider, models and Agent
+   Presets must be reachable.
+2. Open the floating **Hive** button, press `+`, and pick a template.
+3. Choose a provider, a model and a workspace. Hive creates the assistants, the team
+   and the first sessions.
+4. Describe the goal to the Leader. It splits the work and assigns members.
+5. Watch progress in the workbench and the task board. Approve gated tasks when asked.
+
+## Workbench tour
+
+- **Member tabs** toggle columns; the layout is remembered per team.
+- **Composer**: `/` inserts a Skill, `@` mentions a workspace file, the paperclip
+  uploads a file, and the speech-bubble button inserts a message template.
+- **Permission and thinking mode** apply to the selected member from the next turn.
+- **Inspector** (bottom): tasks, timeline, usage, memory and health.
+- **Workspace** (right): file tree, search, preview, Git changes and diffs.
+
+## Tasks, gates and dependencies
+
+Members use the `team_*` tools; you can also create tasks from the inspector.
+A task can depend on other tasks (it waits until they complete), and can be created
+behind a gate: it stays blocked until you press **Approve**. Rejecting cancels it.
+
+## Shared memory
+
+`.dsh-hive/memory.md` is loaded when a team starts and injected into every member
+prompt (up to 16 KB). Edit it in the inspector; keep it to stable decisions,
+conventions and known traps, not one-off tasks.
+
+## Health checks
+
+**Settings → Hive → Run checks** reports models, Agent Presets, workspaces, watchers,
+Node version, and storage counts. **Copy report** puts the JSON on the clipboard for
+bug reports.
+
+## Development
 
 ```bash
-npx @deepseek-ai/dsh plugin --profile web remove dsh-hive
+npm install
+npm run typecheck
+npm test
+npm run build
+npm run check   # guard + typecheck + tests + build
 ```
 
-Restart Harness after the command completes. Removing the plugin does not modify DeepSeek Harness source code or delete files from your team Workspaces.
+The plugin bundles the server entry with `tsdown` and wraps the client bundle in the
+module factory the Harness Web shell expects. Design tokens are the `--dsw-*`
+variables; do not add a separate color system.
 
-## Quick Start
+## Architecture
 
-### 1. Configure Models in Harness
+```text
+client (React)  ──POST /dsh-hive/api──▶  transport (zod-validated switch)
+      ▲                                          │
+      │ SSE /dsh-hive/events                     ▼
+      └──────────────  HiveService ────▶ workspace (files, git, watcher)
+                            │
+                            ▼
+                        TeamRuntime ──▶ Harness agents (one per member)
+```
 
-Configure the providers, models, and credentials you want to use in Harness first. Hive reads the model catalog from the active Profile and never stores provider API keys.
+- `src/domain` — Zod schemas, types, error codes, team templates.
+- `src/storage` — two storage domains: teams/assistants/messages/activities.
+- `src/service` — team operations, workspace access, health, export/import.
+- `src/runtime` — agent lifecycle, team tools, mailbox, approvals, projection.
+- `src/transport` — HTTP API, SSE stream, uploads.
+- `src/client` — injected React UI, i18n catalog, CSS modules.
 
-> **Tip: enable Thinking Mode for GLM-5.3**
->
-> Add the following configuration to `~/.dsh/settings.yaml`. It exposes the available reasoning levels for GLM-5.3 and sets `high` as the Provider default:
->
-> ```yaml
-> llm-pi-ai:
->   providers:
->     zai-coding-cn:
->       reasoning: high
->       modelOverrides:
->         glm-5.3:
->           reasoningEfforts:
->             off:
->             minimal: minimal
->             low: low
->             medium: medium
->             high: high
->             xhigh: xhigh
->             max: max
->           compat:
->             thinkingFormat: zai
->             supportsReasoningEffort: true
-> ```
->
-> Merge this block into an existing `llm-pi-ai` section instead of adding a second one. If your ZAI Provider uses a different ID, replace `zai-coding-cn`. Restart Harness, then select the desired **Thinking Mode** from the assistant conversation toolbar; that runtime selection overrides the Provider default for the conversation.
+## Known limitations
 
-### 2. Create Assistants
-
-Open **Settings → Hive** and choose one of the following:
-
-- **Start Conversation** to design an assistant through chat.
-- **Create Manually** to configure all fields directly.
-
-A practical first team usually contains:
-
-- A **Leader** that understands goals, plans work, delegates tasks, and verifies results.
-- One or more **members** focused on implementation, testing, review, or documentation.
-
-### 3. Create a Team
-
-Click the floating **Team** button, then click `+` in the workbench navigator:
-
-1. Add assistants from the list. You may add the same assistant multiple times.
-2. Select exactly one member as the Leader.
-3. Enter a team name and choose a Workspace.
-4. Choose whether users may chat directly with regular members.
-5. Click **Create and Start**.
-
-The team starts automatically and opens in the full-screen workbench.
-
-### 4. Give the Leader a Goal
-
-Send the complete objective to the Leader. The Leader can split it into tasks, assign members, receive progress updates, and verify the final output. You can also talk to an individual member directly when the team policy allows it.
-
-## Workbench Guide
-
-Each visible column is a real, independent Harness session.
-
-- **Member tabs:** show or hide conversations. Hover a non-Leader tab to remove that member.
-- **Conversation header:** shows role, provider, model, reasoning mode, and live status. Double-click it to enlarge the conversation.
-- **Composer:** send messages; type `/` to invoke an allowed Skill; type `@` to search and mention Workspace files; attach local files, stop generation, and change runtime settings.
-- **Permission:** applies to the selected member's current session. The assistant template only supplies the initial default.
-- **Reasoning mode:** applies from the next turn and only shows options supported by the selected model.
-- **Info:** displays the Skills loaded for the member.
-- **Context ring:** displays context usage, input/output tokens, and cache hit rate.
-- **Workspace:** browse files, refresh manually, watch file changes, and preview Git diffs.
-
-## Team Collaboration
-
-The Leader and members communicate through explicit team tools and messages:
-
-- The Leader creates tasks and assigns them to member instances.
-- Assigned members receive the task in their own session.
-- Members report running, completed, or failed status with a result.
-- Status and result updates automatically reach the Leader.
-- Members can send direct team messages when clarification is needed.
-- Membership changes are delivered to the Leader with stable member IDs.
-
-Members share a Workspace, but they do not share conversation history. This keeps roles and model contexts isolated while allowing them to work on the same files.
-
-## Team Management
-
-- **Add member:** starts a new independent member from an assistant snapshot and notifies the Leader.
-- **Remove member:** stops and archives that member's session, removes it from the team, and notifies the Leader.
-- **Change Leader:** changes the role without replacing the member's current session.
-- **Clear tasks and context:** stops all members, clears team tasks and queued messages, and gives every remaining member a new session. Team settings and Workspace files stay unchanged.
-- **Dissolve team:** permanently removes the team, its tasks, and team messages. Assistant templates and Workspace files are not deleted.
-
-Assistant settings are snapshotted when a member joins a team. Editing an assistant later does not hot-update existing members; remove and add the member again to apply the new configuration.
-
-## Important Behavior
-
-- The assistant's permission setting is only the member's initial default.
-- Reasoning options come from Harness model capabilities; unsupported options are not invented by the plugin.
-- MCP credentials remain in the Harness Profile. Assistant templates only store allowed server names.
-- Files selected from outside the Workspace are copied to `.dsh-hive/uploads/` so agents can access them reliably.
-- The **Changes** view requires a Git Workspace. Normal folders still support file browsing.
-- Harness currently has no public API for physically deleting one session log. Reset or dissolved sessions are no longer restored or used by Hive, but old logs may remain in Harness storage.
-
-## Troubleshooting
-
-### `pnpm not found on PATH`
-
-Run `npm install -g pnpm`, verify `pnpm --version`, and install the plugin again.
-
-### Port `3080` is already in use
-
-Another Harness process is already running. Stop the old process with `Ctrl+C`, then run `npx @deepseek-ai/dsh web` again.
-
-### A model or reasoning option is missing
-
-Refresh the assistant catalog and verify the model configuration in Harness. Reasoning modes only appear when the provider reports that capability.
-
-### An assistant cannot be deleted
-
-The assistant is still referenced by a team member. Remove those members or dissolve the related teams first.
-
-### No Git changes are displayed
-
-Confirm that the selected Workspace itself is a Git repository. A repository nested inside a non-Git Workspace is not treated as the Workspace repository.
-
-## User Documentation
-
-The detailed user guide is available in Chinese:
-
-- [Documentation index](./docs/README.md)
-- [Installation and startup](./docs/installation.md)
-- [Assistant library](./docs/assistants.md)
-- [Creating teams](./docs/creating-teams.md)
-- [Workbench and collaboration](./docs/workbench.md)
-- [Workspace and Git changes](./docs/workspace.md)
-- [Team management](./docs/team-management.md)
-- [Troubleshooting](./docs/troubleshooting.md)
+- The Harness API has no way to delete a single session log; reset and dissolved
+  sessions stay in Harness storage but are never reused.
+- Conversation events carry a full member snapshot. Very long sessions make the
+  payload grow; streaming deltas are planned.
+- One workspace per team. Reviewers can be read-only, but file-level locking is not
+  enforced; the inspector only warns when two members edit the same file.
+- Model prices are not estimated; the usage panel reports tokens and cache hits.
 
 ## Links
 
-- [npm package](https://www.npmjs.com/package/dsh-hive)
-- [GitHub repository](https://github.com/AlexeySharunov0/dsh-hive)
-- [Issue tracker](https://github.com/AlexeySharunov0/dsh-hive/issues)
+- [Repository](https://github.com/AlexeySharunov0/dsh-hive)
+- [Issues](https://github.com/AlexeySharunov0/dsh-hive/issues)
+- [Architecture notes](./docs/architecture.md)
+- [Troubleshooting](./docs/troubleshooting.md)
 
 ## License
 

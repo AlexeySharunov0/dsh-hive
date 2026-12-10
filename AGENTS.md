@@ -1,37 +1,45 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## Project structure
 
-This repository is a DeepSeek Harness Web plugin written in TypeScript and React.
+Hive is a DeepSeek Harness Web plugin written in TypeScript and React.
 
-- `src/client/` contains the injected React UI, client API, state, and CSS Module styles.
-- `src/domain/` defines Zod schemas, domain types, and errors.
-- `src/service/`, `src/runtime/`, `src/storage/`, and `src/transport/` implement team operations, Agent lifecycle, persistence, and Web transport.
-- `tests/*.spec.ts` contains Vitest unit and integration-style tests.
-- `docs/` records requirements, architecture decisions, feasibility constraints, and implementation status.
-- `scripts/check-architecture.mjs` enforces plugin boundaries. Build output is generated in `lib/`.
+- `src/client/` — injected React UI, i18n catalog, CSS modules.
+- `src/domain/` — Zod schemas, domain types, error codes, team templates.
+- `src/service/` — team operations, workspace access, health, import/export.
+- `src/runtime/` — agent lifecycle, team tools, mailbox, approvals, projection.
+- `src/storage/` — storage domains and the store adapter.
+- `src/transport/` — HTTP API, SSE stream, uploads.
+- `tests/*.spec.ts` — Vitest unit and integration-style tests.
+- `docs/` — architecture and troubleshooting notes. Build output goes to `lib/`.
 
-Do not modify DeepSeek Harness source code. Integrate only through its documented plugin APIs, Slots, services, and semantic design tokens.
+Never modify DeepSeek Harness itself. Integrate only through injected services,
+documented slots, and semantic `--dsw-*` design tokens.
 
-## Build, Test, and Development Commands
+## Commands
 
-- `npm install` installs dependencies and runs the package preparation build.
-- `npm run build` bundles server and client entries with `tsdown`.
-- `npm run typecheck` runs TypeScript without emitting files.
-- `npm test` runs all Vitest tests once.
-- `npm run test:watch` reruns tests during development.
-- `npm run guard:architecture` checks prohibited cross-boundary access.
-- `npm run check` runs the architecture guard, typecheck, tests, and production build; run it before every commit.
-- `npx @deepseek-ai/dsh web` starts Harness locally after this plugin is installed or linked into the active Web profile.
+- `npm install` — install dependencies.
+- `npm run typecheck` — TypeScript without emitting.
+- `npm test` / `npm run test:watch` — Vitest.
+- `npm run build` — bundle server and client entries with `tsdown`.
+- `npm run guard:architecture` — prohibited cross-boundary access.
+- `npm run check` — guard, typecheck, tests, build. Run before every commit.
 
-## Coding Style & Naming Conventions
+## Style
 
-Use two-space indentation, single quotes, and no semicolons, matching existing TypeScript. Prefer explicit return types on exported or asynchronous APIs. Use `PascalCase` for React components and types, `camelCase` for functions and variables, and descriptive CSS Module names such as `memberTileLeader`. Use Harness `--dsw-*` semantic variables instead of custom color systems.
+Two-space indentation, single quotes, no semicolons. Explicit return types on
+exported async APIs. `PascalCase` for components and types, `camelCase` for
+functions, descriptive CSS module class names. Use Harness `--dsw-*` variables
+instead of custom colors, and never use `alert`/`confirm`/`prompt`.
 
-## Testing Guidelines
+## Testing
 
-Vitest is the test framework. Name tests `*.spec.ts` and place them in `tests/`. Add regression coverage for service mutations, persistence migrations, event projection, and client request behavior. No numeric coverage threshold is configured; changed behavior must have focused assertions. Always finish with `npm run check`.
+Use Vitest, name files `*.spec.ts`, place them in `tests/`. Cover service
+mutations, persistence, projection and client request behaviour. A change is not
+done until `npm run check` passes.
 
-## Commit & Pull Request Guidelines
+## Commits
 
-Follow the repository’s Conventional Commit style: `feat:`, `fix:`, `refactor:`, `style:`, `test:`, or `docs:` followed by an imperative summary. Keep commits scoped and avoid generated or unrelated changes. Pull requests should explain user-visible behavior, architecture impact, and verification performed; link relevant issues and include before/after screenshots for UI changes. Call out schema migrations, Harness API assumptions, and known limitations explicitly.
+Conventional Commits: `feat:`, `fix:`, `refactor:`, `style:`, `test:`, `docs:`
+followed by an imperative summary. Keep commits scoped, explain user-visible
+behaviour, and call out schema or Harness API assumptions.

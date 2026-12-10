@@ -1,6 +1,6 @@
 {
   "name": "dsh-hive",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hive: independent agent teams with a shared workspace for DeepSeek Harness",
   "repository": {
     "type": "git",
@@ -38,8 +38,6 @@
     "cordis.patch.yml",
     "LICENSE",
     "README.md",
-    "README_CN.md",
-    "demo/*.png",
     "docs/*.md"
   ],
   "dsh": {

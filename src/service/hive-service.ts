@@ -31,7 +31,7 @@ import type { HiveStore } from '../storage/store.js'
 import type { AssistantBuilderRuntime } from '../runtime/assistant-builder-runtime.js'
 import type { TeamRuntime } from '../runtime/team-runtime.js'
 import { TEAM_TEMPLATES, findTemplate } from '../domain/templates.js'
-import { PLUGIN_VERSION } from '../version.js'
+import { pluginVersion } from '../version.js'
 import { WorkspaceService } from './workspace-service.js'
 import type {
   AssistantBuilderConversationView,
@@ -1032,7 +1032,7 @@ export class HiveService extends Service {
       detail: `${process.version} on ${process.platform}`,
     })
     return {
-      pluginVersion: PLUGIN_VERSION,
+      pluginVersion: pluginVersion(),
       nodeVersion: process.version,
       platform: process.platform,
       checks,
