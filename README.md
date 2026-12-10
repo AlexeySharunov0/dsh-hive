@@ -130,7 +130,8 @@ Removing the plugin never touches your workspaces.
   workspace file, the paperclip uploads a file, and the buttons insert a template or
   open model settings (permission and thinking mode).
 - **Permission and thinking mode** apply to the selected member from the next turn.
-- **Inspector** (bottom): tasks, timeline, usage, memory and health.
+- **Inspector** (bottom): tasks, timeline, usage, memory and health. Drag its top
+  edge to resize; the height is remembered.
 - **Workspace** (right): file tree, search, preview, Git changes and diffs.
 
 ## Chatting in the normal Harness chat
@@ -146,6 +147,36 @@ questions are answered by the native chat instead of the workbench cards.
 Members use the `team_*` tools; you can also create tasks from the inspector.
 A task can depend on other tasks (it waits until they complete), and can be created
 behind a gate: it stays blocked until you press **Approve**. Rejecting cancels it.
+Once approved, a gated task joins the normal dependency flow. If a dependency fails
+or is cancelled, its waiting dependants are cancelled explicitly with a warning
+instead of hanging in `blocked`; a task cannot be started or completed while its
+dependencies are unfinished.
+
+### Adversarial review
+
+The **Software development** template turns a reported result into a bounded
+dispute instead of an instant completion:
+
+1. the leader moves the task to `review` and wakes the critics (in the template,
+   the Reviewer);
+2. critics call `team_challenge` with quoted evidence and a severity, independently
+   of each other; an empty "looks fine" needs an explicit no-findings review;
+3. the author answers every block/change finding with `team_rebut` - accept, amend
+   or rebut with a new fact;
+4. the independent judge (the leader, or a reviewer when the leader authored the
+   task) decides every block with `team_verdict`: accept, accept-with-changes or
+   reject.
+
+Two rounds maximum. An unresolved block after the last round, a missing judge or a
+cancelled task escalates or withdraws the dispute; the task cannot be completed
+while the dispute is open. Other templates keep the ordinary task flow, and teams
+created before this protocol have it disabled.
+
+### Recovering a stuck team
+
+**Detach sessions** disposes stale handles, gives the members fresh session ids and
+immediately starts them again with their open tasks resumed. If activation fails the
+team stays in `error`, where **Start team** retries without detaching again.
 
 ## Shared memory
 
