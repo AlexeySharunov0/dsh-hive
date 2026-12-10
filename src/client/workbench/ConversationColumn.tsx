@@ -6,7 +6,6 @@ import {
   IconSendOutlineRegular,
   IconStopFillRegular,
   MarkdownText,
-  projectUserText,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { MARKDOWN_LABELS } from '../shared.js'
@@ -29,7 +28,6 @@ import css from './ConversationColumn.module.css'
 import { mergeConversationNodes } from '../conversation-nodes.js'
 import { insertWorkspaceFileMention, workspaceFileMention } from '../file-mentions.js'
 import { CrownIcon } from '../icons/CrownIcon.js'
-import { DeepThinkIcon } from '../icons/DeepThinkIcon.js'
 import { shouldSubmitComposer } from '../keyboard.js'
 import { PROMPT_TEMPLATES } from '../prompt-templates.js'
 import { memberStatusLabel, permissionLabel } from '../labels.js'
@@ -881,7 +879,7 @@ export function ConversationNodeView({ node }: { node: ConversationNode }): JSX.
         <div className={css.messageText}>
           {node.kind === 'assistant'
             ? <MarkdownText text={node.text} streaming={node.streaming === true} labels={MARKDOWN_LABELS} />
-            : projectUserText(node.text, [])}
+            : <span className={css.userText}>{node.text}</span>}
         </div>
       )}
       {node.streaming && <span className={css.streamingMark}>{t('生成中…')}</span>}
@@ -918,7 +916,7 @@ function ReasoningBlock({
   return (
     <details className={css.reasoningBlock}>
       <summary>
-        <DeepThinkIcon size={14} className={css.reasoningIcon} />
+        <span className={css.reasoningDot} aria-hidden="true" />
         <span>Think</span>
         {timing !== undefined && (
           <>
@@ -979,7 +977,7 @@ function TeamMessageCard({ node }: { node: Extract<ConversationNode, { kind: 'te
         </span>
         <span className={css.teamMessageType}>{TEAM_MESSAGE_TYPE_LABELS[node.messageType]}</span>
       </header>
-      <div className={css.teamMessageText}>{projectUserText(node.text, [])}</div>
+      <div className={css.teamMessageText}>{node.text}</div>
     </article>
   )
 }
