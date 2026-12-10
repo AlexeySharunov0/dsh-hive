@@ -252,6 +252,7 @@ describe('HiveService', () => {
 
     await expect(service.catalog()).resolves.toMatchObject({
       permissionPresets: [
+        { value: 'read-only', name: 'Read only' },
         { value: 'standard', name: 'Standard' },
         { value: 'workspace-write', name: 'Workspace write' },
       ],
@@ -1093,6 +1094,193 @@ describe('HiveService', () => {
     expect(service.getTeam(team.id).tasks[created.taskId]!.status).toBe('completed')
   })
 
+  it('sends a rejected submission back to the critic instead of completing it', async () => {
+    const { ctx, service, store } = createHarness()
+    const assistant = await service.createAssistant(assistantInput())
+    const draft = await service.createTeamDraft({
+      name: 'Re-review Team',
+      workspaceId: 'workspace-1',
+      members: [
+        { assistantId: assistant.id, role: 'leader' },
+        { assistantId: assistant.id, role: 'member' },
+        { assistantId: assistant.id, role: 'member' },
+      ],
+    })
+    await store.updateTeam(draft.id, team => ({ ...team, state: 'active' }))
+    const team = service.getTeam(draft.id)
+    const members = Object.values(team.members)
+    const author = members.find(member => member.role === 'member')!
+    const critic = members.find(member => member.role === 'member' && member.id !== author.id)!
+    const runtime = new TeamRuntime(ctx, config, service)
+    const internals = runtimeInternals(runtime)
+    internals.owned.set(author.sessionId, fakeOwned(fakeAgent()))
+
+    const created = await internals.commands.createTask(team.id, team.leaderSlotId, {
+      title: 'Rejected work',
+      ownerSlotId: author.id,
+    })
+    await internals.commands.updateTask(team.id, author.id, {
+      taskId: created.taskId,
+      status: 'completed',
+      result: 'first try',
+    })
+    await internals.commands.challengeTask(team.id, critic.id, {
+      taskId: created.taskId,
+      findings: [{
+        claim: 'still wrong',
+        severity: 'block',
+        evidence: 'src/a.ts:1',
+        why: 'bug',
+        check: 'fix it',
+      }],
+    })
+    const firstDispute = service.getTeam(team.id).disputes[service.getTeam(team.id).tasks[created.taskId]!.disputeId!]!
+    const findingId = firstDispute.claims[0]!.id
+    await internals.commands.rebutTask(team.id, author.id, {
+      taskId: created.taskId,
+      responses: [{ findingId, decision: 'rebut', evidence: 'covered by tests/a.spec.ts' }],
+    })
+    await internals.commands.verdictTask(team.id, team.leaderSlotId, {
+      taskId: created.taskId,
+      outcome: 'reject',
+      findings: [{ findingId, accepted: false }],
+      note: 'the guard is still missing',
+    })
+    expect(service.getTeam(team.id).tasks[created.taskId]!.status).toBe('assigned')
+
+    const resubmitted = await internals.commands.updateTask(team.id, author.id, {
+      taskId: created.taskId,
+      status: 'completed',
+      result: 'second try',
+    })
+    expect(resubmitted.status).toBe('review')
+    const after = service.getTeam(team.id)
+    expect(after.tasks[created.taskId]!.status).toBe('review')
+    expect(after.tasks[created.taskId]!.disputeId).not.toBe(firstDispute.id)
+    expect(Object.values(after.disputes)).toHaveLength(2)
+  })
+
+  it('lets only the leader cancel a task under an open dispute', async () => {
+    const { ctx, service, store } = createHarness()
+    const assistant = await service.createAssistant(assistantInput())
+    const draft = await service.createTeamDraft({
+      name: 'Cancel Guard',
+      workspaceId: 'workspace-1',
+      members: [
+        { assistantId: assistant.id, role: 'leader' },
+        { assistantId: assistant.id, role: 'member' },
+        { assistantId: assistant.id, role: 'member' },
+      ],
+    })
+    await store.updateTeam(draft.id, team => ({ ...team, state: 'active' }))
+    const team = service.getTeam(draft.id)
+    const members = Object.values(team.members)
+    const author = members.find(member => member.role === 'member')!
+    const critic = members.find(member => member.role === 'member' && member.id !== author.id)!
+    const runtime = new TeamRuntime(ctx, config, service)
+    const internals = runtimeInternals(runtime)
+    internals.owned.set(author.sessionId, fakeOwned(fakeAgent()))
+
+    const created = await internals.commands.createTask(team.id, team.leaderSlotId, {
+      title: 'Cannot cancel',
+      ownerSlotId: author.id,
+    })
+    await internals.commands.updateTask(team.id, author.id, {
+      taskId: created.taskId,
+      status: 'completed',
+      result: 'done',
+    })
+    await internals.commands.challengeTask(team.id, critic.id, {
+      taskId: created.taskId,
+      findings: [{
+        claim: 'a claim',
+        severity: 'change',
+        evidence: 'src/a.ts:2',
+        why: 'risky',
+        check: 'verify',
+      }],
+    })
+    await expect(internals.commands.updateTask(team.id, author.id, {
+      taskId: created.taskId,
+      status: 'cancelled',
+    })).rejects.toThrow('author cannot cancel')
+    await expect(internals.commands.updateTask(team.id, author.id, {
+      taskId: created.taskId,
+      status: 'failed',
+      error: 'giving up',
+    })).rejects.toThrow('author cannot cancel')
+
+    await internals.commands.updateTask(team.id, team.leaderSlotId, {
+      taskId: created.taskId,
+      status: 'cancelled',
+    })
+    const final = service.getTeam(team.id)
+    expect(final.tasks[created.taskId]!.status).toBe('cancelled')
+    expect(final.disputes[final.tasks[created.taskId]!.disputeId!]!.status).toBe('withdrawn')
+  })
+
+  it('keeps the critic read-only until the dispute ends', async () => {
+    const { ctx, service, store, permissionSet } = createHarness()
+    const assistant = await service.createAssistant(assistantInput())
+    const draft = await service.createTeamDraft({
+      name: 'Readonly Critic',
+      workspaceId: 'workspace-1',
+      members: [
+        { assistantId: assistant.id, role: 'leader' },
+        { assistantId: assistant.id, role: 'member' },
+        { assistantId: assistant.id, role: 'member' },
+      ],
+    })
+    await store.updateTeam(draft.id, team => ({ ...team, state: 'active' }))
+    const team = service.getTeam(draft.id)
+    const members = Object.values(team.members)
+    const author = members.find(member => member.role === 'member')!
+    const critic = members.find(member => member.role === 'member' && member.id !== author.id)!
+    const runtime = new TeamRuntime(ctx, config, service)
+    const internals = runtimeInternals(runtime)
+    const criticAgent = fakeAgent()
+    internals.owned.set(author.sessionId, fakeOwned(fakeAgent()))
+    internals.owned.set(critic.sessionId, fakeOwned(criticAgent))
+
+    const created = await internals.commands.createTask(team.id, team.leaderSlotId, {
+      title: 'Guard the writer',
+      ownerSlotId: author.id,
+    })
+    await internals.commands.updateTask(team.id, author.id, {
+      taskId: created.taskId,
+      status: 'completed',
+      result: 'done',
+    })
+    expect(permissionSet).toHaveBeenCalledWith(criticAgent.session, 'read-only')
+
+    await internals.commands.challengeTask(team.id, critic.id, {
+      taskId: created.taskId,
+      findings: [{
+        claim: 'a finding',
+        severity: 'block',
+        evidence: 'src/a.ts:3',
+        why: 'bug',
+        check: 'test',
+      }],
+    })
+    const dispute = service.getTeam(team.id).disputes[service.getTeam(team.id).tasks[created.taskId]!.disputeId!]!
+    await internals.commands.rebutTask(team.id, author.id, {
+      taskId: created.taskId,
+      responses: [{
+        findingId: dispute.claims[0]!.id,
+        decision: 'rebut',
+        evidence: 'tests/a.spec.ts covers it',
+      }],
+    })
+    await internals.commands.verdictTask(team.id, team.leaderSlotId, {
+      taskId: created.taskId,
+      outcome: 'accept',
+      findings: [{ findingId: dispute.claims[0]!.id, accepted: true }],
+      note: 'covered by the test',
+    })
+    expect(permissionSet).toHaveBeenLastCalledWith(criticAgent.session, 'standard')
+  })
+
   it('keeps critics independent until the round closes', async () => {
     const { ctx, service, store } = createHarness()
     const assistant = await service.createAssistant(assistantInput())
@@ -1452,7 +1640,7 @@ function createHarness(workspacePath = '/tmp/dsh-hive-workspace'): {
   } as never)
   const permissionSet = vi.fn()
   ctx.provide('permissionPresets', {
-    names: ['standard', 'workspace-write'],
+    names: ['read-only', 'standard', 'workspace-write'],
     optionOf: (name: string) => ({ value: name, name }),
     set: permissionSet,
   } as never)

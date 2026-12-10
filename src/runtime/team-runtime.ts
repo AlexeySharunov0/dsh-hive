@@ -58,6 +58,7 @@ export class TeamRuntime {
   private readonly streams = new AssistantStreamTracker()
   private readonly conversationPublishes = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly disputeTimer: ReturnType<typeof setInterval>
+  private readonly disputeGuardPresets = new Map<string, string>()
   private readonly publishedNodes = new Map<string, Map<string, string>>()
   private readonly messages: TeamMessageDispatcher
   private readonly commands: TeamCommandHandler
@@ -76,6 +77,7 @@ export class TeamRuntime {
     this.commands = new TeamCommandHandler(service, {
       deliverMessage: (teamId, messageId) => this.messages.deliver(teamId, messageId),
       followup: (sessionId, message) => { this.requireOwned(sessionId).handle.agent.followup(message) },
+      syncDisputeGuards: teamId => this.syncDisputeGuards(teamId),
     })
     this.interactions = new TeamInteractionBridge(ctx, {
       acceptsSession: sessionId => this.owned.has(sessionId),
@@ -209,6 +211,7 @@ export class TeamRuntime {
         this.ctx.logger.warn(`dsh-hive: failed to release session '${member.sessionId}'`, error)
       }
       this.owned.delete(member.sessionId)
+      this.disputeGuardPresets.delete(member.sessionId)
       this.publishedNodes.delete(member.sessionId)
       this.interactions.forget(member.sessionId)
     }
@@ -250,6 +253,33 @@ export class TeamRuntime {
     await this.interactions.respond(member.sessionId, interactionId, response)
   }
 
+  /**
+   * A critic must not write files while a dispute is open. Downgrade the live
+   * session to the read-only preset and restore the member preset afterwards.
+   */
+  private async syncDisputeGuards(teamId: string): Promise<void> {
+    const team = this.service.getTeam(teamId)
+    const readOnly = this.ctx.permissionPresets.names.includes('read-only')
+      ? 'read-only'
+      : undefined
+    const activeStatuses = new Set(['open', 'challenged', 'rebutted', 'escalated'])
+    const critics = new Set<string>()
+    for (const dispute of Object.values(team.disputes)) {
+      if (!activeStatuses.has(dispute.status)) continue
+      for (const criticId of dispute.criticSlotIds) critics.add(criticId)
+    }
+    for (const member of Object.values(team.members)) {
+      const owned = this.owned.get(member.sessionId)
+      if (owned === undefined) continue
+      const desired = critics.has(member.id) && readOnly !== undefined
+        ? readOnly
+        : member.permissionPresetId
+      if (this.disputeGuardPresets.get(member.sessionId) === desired) continue
+      this.ctx.permissionPresets.set(owned.handle.agent.session, desired)
+      this.disputeGuardPresets.set(member.sessionId, desired)
+    }
+  }
+
   setMemberPermissionPreset(
     teamId: string,
     slotId: string,
@@ -269,7 +299,7 @@ export class TeamRuntime {
       const previous = member.permissionPresetId
       this.ctx.permissionPresets.set(owned.handle.agent.session, permissionPresetId)
       try {
-        return await this.service.updateRuntimeTeam(
+        const next = await this.service.updateRuntimeTeam(
           teamId,
           current => ({
             ...current,
@@ -280,6 +310,8 @@ export class TeamRuntime {
           'team.member_permission_changed',
           `Member ${member.displayName} permission changed to ${permissionPresetId}`,
         )
+        await this.syncDisputeGuards(teamId)
+        return next
       } catch (error) {
         this.ctx.permissionPresets.set(owned.handle.agent.session, previous)
         throw error
@@ -698,6 +730,7 @@ export class TeamRuntime {
         await this.exclusive(team.id, async () => {
           await this.service.loadMemory(team.id)
           await this.ensureMembersOnline(team)
+          await this.syncDisputeGuards(team.id)
       await this.messages.recover(this.service.getTeam(team.id))
           await this.commands.resumeOpenTasks(team.id)
           await this.service.updateRuntimeTeam(
@@ -804,6 +837,7 @@ export class TeamRuntime {
     try {
       await this.service.loadMemory(teamId)
       await this.ensureMembersOnline(this.service.getTeam(teamId))
+      await this.syncDisputeGuards(teamId)
       await this.messages.recover(this.service.getTeam(teamId))
       await this.commands.resumeOpenTasks(teamId)
       return await this.service.updateRuntimeTeam(

@@ -18,6 +18,8 @@ import {
 interface TeamCommandPort {
   deliverMessage: (teamId: string, messageId: string) => Promise<boolean>
   followup: (sessionId: string, message: UserMessage) => void
+  /** Apply or release the read-only critic guard after a dispute transition. */
+  syncDisputeGuards?: (teamId: string) => Promise<void>
 }
 
 export interface TaskCommandResult {
@@ -234,6 +236,16 @@ export class TeamCommandHandler {
       }
       const dispute = this.disputeForTask(team, task)
       const disputeActive = dispute !== undefined && ACTIVE_DISPUTE_STATUSES.has(dispute.status)
+      const authorCannotCancel = disputeActive
+        && task.ownerSlotId === callerSlotId
+        && callerSlotId !== team.leaderSlotId
+        && (input.status === 'cancelled' || input.status === 'failed')
+      if (authorCannotCancel) {
+        throw new HiveError(
+          'INVALID_REQUEST',
+          'The task author cannot cancel or fail a task while its dispute is open; the leader or the user decides',
+        )
+      }
       if (disputeActive && input.status === 'completed') {
         if (dispute.status === 'rebutted'
           && task.status === 'assigned'
@@ -245,8 +257,22 @@ export class TeamCommandHandler {
           'This task is under an open dispute; close it with team_verdict before completing it',
         )
       }
+      const needsReReview = dispute !== undefined
+        && dispute.status === 'verdict'
+        && dispute.verdict !== undefined
+        && dispute.verdict.outcome !== 'accept'
       const closedDispute = dispute !== undefined
         && (dispute.status === 'verdict' || dispute.status === 'withdrawn')
+      if (input.status === 'completed' && needsReReview) {
+        const reopened = await this.openDispute(teamId, team, task, input.result)
+        if (reopened === undefined) {
+          throw new HiveError(
+            'INVALID_REQUEST',
+            'A new submission needs the critic to review it before the task can complete',
+          )
+        }
+        return reopened
+      }
       if (input.status === 'review' || (input.status === 'completed' && !closedDispute)) {
         const opened = await this.openDispute(teamId, team, task, input.result)
         if (opened !== undefined) return opened
@@ -726,6 +752,7 @@ export class TeamCommandHandler {
       'team.dispute_withdrawn',
       'Task cancellation withdrew its dispute',
     )
+    await this.port.syncDisputeGuards?.(teamId)
   }
 
   async challengeTask(
@@ -1106,6 +1133,7 @@ export class TeamCommandHandler {
     for (const message of messages) {
       await this.port.deliverMessage(teamId, message.id)
     }
+    await this.port.syncDisputeGuards?.(teamId)
   }
 
   private readFindings(input: DisputeChallengeInput): Array<{

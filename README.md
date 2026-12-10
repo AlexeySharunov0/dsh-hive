@@ -171,7 +171,17 @@ them up without migration:
 
 Two rounds maximum. An unresolved block after the last round, a missing judge or a
 cancelled task escalates or withdraws the dispute; the task cannot be completed
-while the dispute is open. A leader is expected to delegate: prompts for every team forbid taking an
+while the dispute is open.
+
+The role rules are enforced, not just suggested:
+
+- after a `reject` or `accept-with-changes` verdict, the author's next submission
+  opens a fresh review instead of completing;
+- while a dispute is open, only the leader or the user may cancel or fail the
+  task; the author cannot;
+- the appointed critic is downgraded to the read-only permission preset for the
+  duration of the dispute, even when its assistant has workspace-write, and the
+  original preset returns when the dispute ends. A leader is expected to delegate: prompts for every team forbid taking an
 implementation task itself while another member is available. If a team has no
 eligible critic or judge, tasks keep the ordinary completion flow.
 
