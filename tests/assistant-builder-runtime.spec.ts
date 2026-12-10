@@ -233,12 +233,12 @@ describe('AssistantBuilderRuntime', () => {
     const beforePreparation = userEvent(4, '确认创建')
     const pluginRelay = userEvent(6, '确认创建', {
       kind: 'plugin',
-      plugin: 'dsh-dsh-hive',
+      plugin: 'dsh-hive',
       form: 'relay',
     })
     const hiveRelay = userEvent(8, '确认创建', {
       kind: 'dsh-hive',
-      plugin: 'dsh-dsh-hive',
+      plugin: 'dsh-hive',
       form: 'relay',
     })
     const naturalConfirmation = userEvent(7, '没问题，就这样创建吧')

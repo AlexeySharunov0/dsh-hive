@@ -400,8 +400,11 @@ export class HiveService extends Service {
     provider: string,
     model: string,
     content: string,
+    locale?: string,
   ): Promise<AssistantBuilderConversationView> {
-    return this.requireAssistantBuilderRuntime().startConversation(provider, model, content)
+    return locale === undefined
+      ? this.requireAssistantBuilderRuntime().startConversation(provider, model, content)
+      : this.requireAssistantBuilderRuntime().startConversation(provider, model, content, locale)
   }
 
   getAssistantBuilderConversation(sessionId: string): Promise<AssistantBuilderConversationView> {

@@ -64,7 +64,7 @@ https://registry.npmjs.org/
 拿到 `.tgz` 文件后，在文件所在目录执行：
 
 ```bash
-npx @deepseek-ai/dsh plugin --profile web add ./limuyang2-dsh-dsh-hive-0.1.2.tgz
+npx @deepseek-ai/dsh plugin --profile web add ./limuyang2-dsh-hive-0.1.2.tgz
 ```
 
 文件名中的版本号可能不同，请按实际文件名替换。

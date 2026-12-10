@@ -1,31 +1,35 @@
-export const TASK_STATE_LABELS: Readonly<Record<string, string>> = {
-  pending: '待处理',
-  assigned: '已分配',
-  running: '进行中',
-  blocked: '受阻',
-  completed: '已完成',
-  failed: '失败',
-  cancelled: '已取消',
-}
-
-export const PERMISSION_LABELS: Readonly<Record<string, string>> = {
-  'read-only': '只读',
-  'workspace-write': '工作区可写',
-  'danger-full-access': '完全访问',
-}
+import { t } from './i18n/index.js'
 
 export function memberStatusLabel(status: string): string {
-  const labels: Readonly<Record<string, string>> = {
-    offline: '离线',
-    starting: '启动中',
-    idle: '空闲',
-    running: '运行中',
-    waiting_approval: '等待审批',
-    error: '异常',
+  switch (status) {
+    case 'offline': return t('离线')
+    case 'starting': return t('启动中')
+    case 'idle': return t('空闲')
+    case 'running': return t('运行中')
+    case 'waiting_approval': return t('等待审批')
+    case 'error': return t('异常')
+    default: return status
   }
-  return labels[status] ?? status
 }
 
 export function taskStatusLabel(status: string): string {
-  return TASK_STATE_LABELS[status] ?? status
+  switch (status) {
+    case 'pending': return t('待处理')
+    case 'assigned': return t('已分配')
+    case 'running': return t('进行中')
+    case 'blocked': return t('受阻')
+    case 'completed': return t('已完成')
+    case 'failed': return t('失败')
+    case 'cancelled': return t('已取消')
+    default: return status
+  }
+}
+
+export function permissionLabel(value: string, fallback?: string): string {
+  switch (value) {
+    case 'read-only': return t('只读')
+    case 'workspace-write': return t('工作区可写')
+    case 'danger-full-access': return t('完全访问')
+    default: return fallback ?? value
+  }
 }

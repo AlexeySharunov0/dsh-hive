@@ -31,13 +31,14 @@ import { insertWorkspaceFileMention, workspaceFileMention } from '../file-mentio
 import { CrownIcon } from '../icons/CrownIcon.js'
 import { DeepThinkIcon } from '../icons/DeepThinkIcon.js'
 import { shouldSubmitComposer } from '../keyboard.js'
-import { memberStatusLabel, PERMISSION_LABELS } from '../labels.js'
+import { memberStatusLabel, permissionLabel } from '../labels.js'
 import {
   defaultReasoningLabel,
   reasoningEffortLabel,
   useModelCapabilities,
 } from '../model-reasoning.js'
 import { PendingInteractionCard } from './PendingInteractionCard.js'
+import { t } from '../i18n/index.js'
 
 interface ComposerCandidate {
   id: string
@@ -94,9 +95,9 @@ export function ConversationColumn({
   const visibleNodes = mergeConversationNodes(conversation?.nodes ?? [], pendingMessages)
   const pendingInteractions = conversation?.pendingInteractions ?? []
   const statusLabel = pendingInteractions.some(interaction => interaction.kind === 'approval')
-    ? '等待审批'
+    ? t('等待审批')
     : pendingInteractions.length > 0
-      ? '等待回答'
+      ? t('等待回答')
       : memberStatusLabel(conversation?.status ?? member.lastRuntimeState)
   const modelCapabilities = useModelCapabilities(
     member.assistantSnapshot.provider,
@@ -107,7 +108,7 @@ export function ConversationColumn({
     ? reasoningEffortLabel(modelCapabilities.value, reasoningEffort)
     : defaultReasoningEffort
       ? reasoningEffortLabel(modelCapabilities.value, defaultReasoningEffort)
-      : '默认'
+      : t('默认')
   const skillNamesKey = member.assistantSnapshot.skillAllowlist.join('\u0000')
   const composerMenuId = `dsh-hive-composer-menu-${member.id}`
 
@@ -186,7 +187,7 @@ export function ConversationColumn({
         setComposerCandidates(entries.map(entry => ({
           id: `file:${entry.path}`,
           label: entry.path,
-          description: 'Workspace 文件',
+          description: t('Workspace 文件'),
           replacement: workspaceFileMention(entry.path),
         })))
         setComposerCandidatesLoading(false)
@@ -361,13 +362,13 @@ export function ConversationColumn({
   return (
     <section
       className={`${css.conversationColumn} ${expanded ? css.conversationColumnExpanded : ''}`}
-      aria-label={`${member.displayName} 对话`}
+      aria-label={t('{name} conversation', { name: member.displayName })}
       role={expanded ? 'dialog' : undefined}
       aria-modal={expanded || undefined}
     >
       <header
         className={css.columnHeader}
-        title={expanded ? undefined : '双击放大对话'}
+        title={expanded ? undefined : t('双击放大对话')}
         onDoubleClick={() => { if (!expanded) onExpandedChange(true) }}
       >
         <div className={css.columnIdentity}>
@@ -376,7 +377,7 @@ export function ConversationColumn({
             <strong>{member.displayName} {member.role === 'leader' && <CrownIcon size={15} className={css.leaderCrown} title="Leader" />}</strong>
             <div
               className={css.columnModelMeta}
-              title={`${member.assistantSnapshot.provider} / ${member.assistantSnapshot.model} · 思考模式：${reasoningModeLabel}`}
+              title={t('{provider} / {model} · thinking: {mode}', { provider: member.assistantSnapshot.provider, model: member.assistantSnapshot.model, mode: reasoningModeLabel })}
             >
               <span className={css.columnModelName}>
                 {member.assistantSnapshot.provider} / {member.assistantSnapshot.model}
@@ -388,11 +389,11 @@ export function ConversationColumn({
         <div className={css.columnHeaderActions}>
           <span className={css.columnStatus}>{statusLabel}</span>
           {expanded && (
-            <Tooltip label="关闭放大对话" side="bottom" delayMs={400}>
+            <Tooltip label={t('关闭放大对话')} side="bottom" delayMs={400}>
               <button
                 type="button"
                 className={css.columnExpandClose}
-                aria-label="关闭放大对话"
+                aria-label={t('关闭放大对话')}
                 onDoubleClick={event => { event.stopPropagation() }}
                 onClick={() => { onExpandedChange(false) }}
               >
@@ -414,7 +415,7 @@ export function ConversationColumn({
           ? <div className={css.columnEmpty}>
             <span className={css.emptyAvatar}>{member.displayName.slice(0, 1).toUpperCase()}</span>
             <strong>{member.displayName}</strong>
-            <span>{member.role === 'leader' ? '向 Leader 描述目标，由它组织团队协作。' : '等待 Leader 分配任务，或直接向该成员发送消息。'}</span>
+            <span>{member.role === 'leader' ? t('向 Leader 描述目标，由它组织团队协作。') : t('等待 Leader 分配任务，或直接向该成员发送消息。')}</span>
           </div>
           : <>
             {visibleNodes.map(node => <ConversationNodeView key={node.id} node={node} />)}
@@ -441,11 +442,11 @@ export function ConversationColumn({
             id={composerMenuId}
             className={css.composerTriggerMenu}
             role="listbox"
-            aria-label={composerTrigger.kind === 'skill' ? 'Skill 候选' : 'Workspace 文件候选'}
+            aria-label={composerTrigger.kind === 'skill' ? t('Skill 候选') : t('Workspace 文件候选')}
           >
             <div className={css.composerTriggerHeading}>
-              <strong>{composerTrigger.kind === 'skill' ? 'Skills' : 'Workspace 文件'}</strong>
-              <span>↑↓ 选择 · Enter 插入 · Esc 关闭</span>
+              <strong>{composerTrigger.kind === 'skill' ? 'Skills' : t('Workspace 文件')}</strong>
+              <span>{t('↑↓ 选择 · Enter 插入 · Esc 关闭')}</span>
             </div>
             <div ref={composerTriggerOptionsRef} className={css.composerTriggerOptions}>
               {composerCandidates.map((candidate, index) => (
@@ -464,15 +465,15 @@ export function ConversationColumn({
                   <span>{candidate.description}</span>
                 </button>
               ))}
-              {composerCandidatesLoading && <span className={css.composerTriggerEmpty}>正在搜索…</span>}
+              {composerCandidatesLoading && <span className={css.composerTriggerEmpty}>{t('正在搜索…')}</span>}
               {!composerCandidatesLoading && composerCandidatesError !== undefined && (
                 <span className={css.composerTriggerEmpty}>{composerCandidatesError}</span>
               )}
               {!composerCandidatesLoading && composerCandidatesError === undefined && composerCandidates.length === 0 && (
                 <span className={css.composerTriggerEmpty}>
                   {composerTrigger.kind === 'skill'
-                    ? '当前成员没有匹配的已加载 Skill'
-                    : '没有匹配的 Workspace 文件'}
+                    ? t('当前成员没有匹配的已加载 Skill')
+                    : t('没有匹配的 Workspace 文件')}
                 </span>
               )}
             </div>
@@ -526,7 +527,7 @@ export function ConversationColumn({
             event.currentTarget.form?.requestSubmit()
           }}
           disabled={!canChat || uploadingFiles}
-          placeholder={!canChat ? '当前不可直接对话' : `发送消息到 ${member.displayName}…`}
+          placeholder={!canChat ? t('当前不可直接对话') : t('Message {name}…', { name: member.displayName })}
           aria-controls={composerTrigger === undefined ? undefined : composerMenuId}
           aria-expanded={composerTrigger !== undefined}
           aria-activedescendant={composerTrigger !== undefined && composerCandidates.length > 0
@@ -540,7 +541,7 @@ export function ConversationColumn({
               type="button"
               className={`${css.composerIconButton} ${css.composerAttachButton}`}
               disabled={!canChat || uploadingFiles}
-              aria-label={uploadingFiles ? '正在上传文件' : '选择文件'}
+              aria-label={uploadingFiles ? t('正在上传文件') : t('选择文件')}
               onClick={() => {
                 const textarea = textareaRef.current
                 fileInsertionPoint.current = {
@@ -562,14 +563,14 @@ export function ConversationColumn({
             />
             <select
               className={css.permissionSelect}
-              aria-label={`${member.displayName} 权限`}
+              aria-label={t('{name} permission', { name: member.displayName })}
               value={permissionPresetId}
               disabled={changingPermission || permissionPresets.length === 0}
               onChange={event => { void changePermission(event.target.value) }}
             >
               {permissionPresets.map(permission => (
                 <option key={permission.value} value={permission.value}>
-                  权限 · {PERMISSION_LABELS[permission.value] ?? permission.name}
+                  {t('Permission · {permission}', { permission: permissionLabel(permission.value, permission.name) })}
                 </option>
               ))}
             </select>
@@ -577,11 +578,11 @@ export function ConversationColumn({
               && modelCapabilities.value.reasoning.efforts.length > 0 && (
                 <label
                   className={`${css.reasoningModeControl} ${changingReasoning ? css.reasoningModeControlDisabled : ''}`}
-                  title={`思考模式：${reasoningModeLabel}；切换后下一轮生效`}
+                  title={t('Thinking: {mode}; applies from the next turn', { mode: reasoningModeLabel })}
                 >
-                  <span>思考模式</span>
+                  <span>{t('思考模式')}</span>
                   <select
-                    aria-label={`${member.displayName} 思考模式；当前为 ${reasoningModeLabel}；切换后下一轮生效`}
+                    aria-label={t('{name} thinking mode; currently {mode}; applies from the next turn', { name: member.displayName, mode: reasoningModeLabel })}
                     value={reasoningEffort}
                     disabled={changingReasoning}
                     onChange={event => { void changeReasoning(event.target.value) }}
@@ -602,24 +603,24 @@ export function ConversationColumn({
               <ContextUsageMeter usage={conversation.contextUsage} />
             )}
             {running && (
-              <Tooltip label={stopping ? '停止中…' : '停止生成'} side="top" delayMs={400}>
+              <Tooltip label={stopping ? t('停止中…') : t('停止生成')} side="top" delayMs={400}>
                 <button
                   type="button"
                   className={css.composerIconButton}
                   disabled={stopping}
-                  aria-label={stopping ? '停止中' : '停止生成'}
+                  aria-label={stopping ? t('停止中') : t('停止生成')}
                   onClick={() => { void stop() }}
                 >
                   <IconStopFillRegular size={16} />
                 </button>
               </Tooltip>
             )}
-            <Tooltip label={sending ? '发送中…' : '发送消息'} side="top" delayMs={400}>
+            <Tooltip label={sending ? t('发送中…') : t('发送消息')} side="top" delayMs={400}>
               <button
                 type="submit"
                 className={css.composerIconButton}
                 disabled={!canChat || sending || uploadingFiles || !content.trim()}
-                aria-label={sending ? '发送中' : '发送消息'}
+                aria-label={sending ? t('发送中') : t('发送消息')}
               >
                 <IconSendOutlineRegular size={16} />
               </button>
@@ -638,17 +639,17 @@ function AssistantSkillsInfo({ skills }: { skills: readonly string[] }): JSX.Ele
       <button
         type="button"
         className={css.skillsInfoButton}
-        aria-label={skills.length === 0 ? '当前助手未加载 Skills' : `查看当前助手加载的 ${skills.length} 个 Skills`}
+        aria-label={skills.length === 0 ? t('当前助手未加载 Skills') : t('Show {count} loaded Skills', { count: skills.length })}
       >
         <InfoIcon size={16} />
       </button>
       <div className={css.skillsInfoPopover} role="tooltip">
         <div className={css.skillsInfoHeading}>
-          <strong>已加载 Skills</strong>
-          <span>{skills.length} 个</span>
+          <strong>{t('已加载 Skills')}</strong>
+          <span>{t('{count} loaded', { count: skills.length })}</span>
         </div>
         {skills.length === 0
-          ? <span className={css.skillsInfoEmpty}>当前助手未加载 Skill</span>
+          ? <span className={css.skillsInfoEmpty}>{t('当前助手未加载 Skill')}</span>
           : (
             <ul className={css.skillsInfoList}>
               {skills.map(skill => <li key={skill}>{skill}</li>)}
@@ -686,11 +687,11 @@ function ContextUsageMeter({
     ? 0
     : Math.round(usage.cacheReadTokens / usage.inputTokens * 100)
   const details = [
-    `输入 ${formatTokenCount(usage.inputTokens)}`,
-    `输出 ${formatTokenCount(usage.outputTokens)}`,
-    `缓存命中 ${cacheHitPercent}%`,
-    ...(usage.cacheWriteTokens > 0 ? [`缓存写 ${formatTokenCount(usage.cacheWriteTokens)}`] : []),
-    ...(usage.reasoningTokens > 0 ? [`思考 ${formatTokenCount(usage.reasoningTokens)}`] : []),
+    t('Input {value}', { value: formatTokenCount(usage.inputTokens) }),
+    t('Output {value}', { value: formatTokenCount(usage.outputTokens) }),
+    t('Cache hit {percent}%', { percent: cacheHitPercent }),
+    ...(usage.cacheWriteTokens > 0 ? [t('Cache write {value}', { value: formatTokenCount(usage.cacheWriteTokens) })] : []),
+    ...(usage.reasoningTokens > 0 ? [t('Thinking {value}', { value: formatTokenCount(usage.reasoningTokens) })] : []),
   ]
   return (
     <div className={`${css.contextUsage} ${pressureClass}`}>
@@ -698,8 +699,8 @@ function ContextUsageMeter({
         type="button"
         className={css.contextUsageButton}
         aria-label={percent === undefined
-          ? `已使用约 ${usage.usedTokens} tokens，上下文窗口大小未知`
-          : `上下文已使用约 ${usage.usedTokens} / ${usage.contextWindow} tokens，${percent}%`}
+          ? t('About {used} tokens used; context window size is unknown', { used: usage.usedTokens })
+          : t('About {used} / {window} tokens used, {percent}%', { used: usage.usedTokens, window: usage.contextWindow ?? 0, percent: percent ?? 0 })}
       >
         <svg className={css.contextUsageRing} viewBox="0 0 36 36" aria-hidden="true">
           <circle className={css.contextUsageRingTrack} cx="18" cy="18" r="14" />
@@ -716,11 +717,11 @@ function ContextUsageMeter({
         </svg>
       </button>
       <div className={css.contextUsagePopover} role="tooltip">
-        <strong>已使用 {formatTokenCount(usage.usedTokens)} tokens</strong>
+        <strong>{t('Used {value} tokens', { value: formatTokenCount(usage.usedTokens) })}</strong>
         <span>
           {usage.contextWindow === undefined
-            ? '上下文窗口大小未知'
-            : `上下文窗口 ${formatTokenCount(usage.contextWindow)} · 已用 ${percent}%`}
+            ? t('上下文窗口大小未知')
+            : t('Context window {window} · {percent}% used', { window: formatTokenCount(usage.contextWindow), percent: percent ?? 0 })}
         </span>
         <span>{details.join(' · ')}</span>
       </div>
@@ -744,7 +745,7 @@ export function ConversationNodeView({ node }: { node: ConversationNode }): JSX.
             : projectUserText(node.text, [])}
         </div>
       )}
-      {node.streaming && <span className={css.streamingMark}>生成中…</span>}
+      {node.streaming && <span className={css.streamingMark}>{t('生成中…')}</span>}
     </article>
   )
 }
@@ -772,8 +773,8 @@ function ReasoningBlock({
   const timing = elapsed === undefined
     ? undefined
     : reasoningRunning
-      ? `思考中 · ${formatElapsedTime(elapsed)}`
-      : `用时 ${formatElapsedTime(elapsed)}`
+      ? t('Thinking · {time}', { time: formatElapsedTime(elapsed) })
+      : t('Took {time}', { time: formatElapsedTime(elapsed) })
 
   return (
     <details className={css.reasoningBlock}>
@@ -793,19 +794,19 @@ function ReasoningBlock({
 }
 
 function formatElapsedTime(milliseconds: number): string {
-  if (milliseconds < 60_000) return `${(milliseconds / 1_000).toFixed(1)} 秒`
+  if (milliseconds < 60_000) return t('{seconds} s', { seconds: (milliseconds / 1_000).toFixed(1) })
   const minutes = Math.floor(milliseconds / 60_000)
   const seconds = Math.floor((milliseconds % 60_000) / 1_000)
-  return `${minutes} 分 ${seconds} 秒`
+  return t('{minutes} min {seconds} s', { minutes, seconds })
 }
 
 const TEAM_MESSAGE_TYPE_LABELS: Record<Extract<ConversationNode, { kind: 'team-message' }>['messageType'], string> = {
-  instruction: '指令',
-  progress: '进度',
-  result: '结果',
-  question: '问题',
-  warning: '警告',
-  system: '系统',
+  instruction: t('指令'),
+  progress: t('进度'),
+  result: t('结果'),
+  question: t('问题'),
+  warning: t('警告'),
+  system: t('系统'),
 }
 
 function TeamMessageCard({ node }: { node: Extract<ConversationNode, { kind: 'team-message' }> }): JSX.Element {
@@ -821,10 +822,10 @@ function TeamMessageCard({ node }: { node: Extract<ConversationNode, { kind: 'te
             ? css.teamMessageSystem
             : css.teamMessageProgress
   const category = node.senderRole === 'leader'
-    ? 'Leader 消息'
+    ? t('Leader 消息')
     : node.senderRole === 'system'
-      ? '团队事件'
-      : '成员反馈'
+      ? t('团队事件')
+      : t('成员反馈')
   return (
     <article className={`${css.teamMessageCard} ${toneClass}`}>
       <header className={css.teamMessageHeader}>
@@ -832,7 +833,7 @@ function TeamMessageCard({ node }: { node: Extract<ConversationNode, { kind: 'te
           <strong>{category}</strong>
           {node.senderRole !== 'system' && <span>{node.senderName}</span>}
           {node.senderRole !== 'system' && (
-            <code className={css.teamMessageMemberId} title={`成员 ID：${node.senderId}`}>
+            <code className={css.teamMessageMemberId} title={t('Member ID: {id}', { id: node.senderId })}>
               ID {shortMemberId(node.senderId)}
             </code>
           )}
@@ -849,7 +850,7 @@ function shortMemberId(id: string): string {
 }
 
 function ToolCard({ node }: { node: Extract<ConversationNode, { kind: 'tool' }> }): JSX.Element {
-  const status = node.status === 'running' ? '执行中' : node.status === 'success' ? '已完成' : '失败'
+  const status = node.status === 'running' ? t('执行中') : node.status === 'success' ? t('已完成') : t('失败')
   return (
     <details className={`${css.toolCard} ${node.status === 'error' ? css.toolCardError : ''}`} open={node.status !== 'success'}>
       <summary>
@@ -857,8 +858,8 @@ function ToolCard({ node }: { node: Extract<ConversationNode, { kind: 'tool' }> 
         <strong>{node.name}</strong>
         <span>{status}</span>
       </summary>
-      {node.arguments && <div className={css.toolSection}><span>参数</span><pre>{prettyJson(node.arguments)}</pre></div>}
-      {node.result && <div className={css.toolSection}><span>结果</span><pre>{node.result}</pre></div>}
+      {node.arguments && <div className={css.toolSection}><span>{t('参数')}</span><pre>{prettyJson(node.arguments)}</pre></div>}
+      {node.result && <div className={css.toolSection}><span>{t('结果')}</span><pre>{node.result}</pre></div>}
       {node.error && <div className={css.toolError}>{node.error}</div>}
     </details>
   )

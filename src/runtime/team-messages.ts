@@ -58,7 +58,7 @@ export function createSystemTeamMessage(input: {
   return createTeamMessage({
     id,
     teamId: input.team.id,
-    sender: { kind: 'system', id: 'dsh-dsh-hive' },
+    sender: { kind: 'system', id: 'dsh-hive' },
     recipient: input.recipientSlotId === input.team.leaderSlotId
       ? { kind: 'leader', slotId: input.recipientSlotId }
       : { kind: 'member', slotId: input.recipientSlotId },

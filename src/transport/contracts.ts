@@ -314,7 +314,7 @@ export interface HiveRequestMap {
     result: AssistantBuilderDraftView
   }
   'assistant.builder.start': {
-    payload: { provider: string; model: string; content: string }
+    payload: { provider: string; model: string; content: string; locale?: 'en' | 'zh' | 'ru' }
     result: AssistantBuilderConversationView
   }
   'assistant.builder.get': { payload: { sessionId: string }; result: AssistantBuilderConversationView }

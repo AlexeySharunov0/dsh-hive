@@ -196,12 +196,12 @@ describe('HiveService', () => {
     expect(ASSISTANT_BUILDER_PROMPT).toContain('assistant_builder_prepare')
     expect(ASSISTANT_BUILDER_PROMPT).toContain('assistant_builder_commit')
     expect(ASSISTANT_BUILDER_PROMPT).not.toContain('assistant_builder_create')
-    expect(ASSISTANT_BUILDER_PROMPT).toContain('必须等待新的用户消息')
-    expect(ASSISTANT_BUILDER_PROMPT).toContain('不要要求固定口令')
-    expect(ASSISTANT_BUILDER_PROMPT).toContain('明确表达同意')
-    expect(ASSISTANT_BUILDER_PROMPT).toContain('不要询问或限制普通工具')
-    expect(ASSISTANT_BUILDER_PROMPT).toContain('MCP Servers')
-    expect(ASSISTANT_BUILDER_PROMPT).toContain('优先调用 ask_user_question')
+    expect(ASSISTANT_BUILDER_PROMPT).toContain('commit in the same turn')
+    expect(ASSISTANT_BUILDER_PROMPT).toContain('never demand a fixed phrase')
+    expect(ASSISTANT_BUILDER_PROMPT).toContain('clearly agrees')
+    expect(ASSISTANT_BUILDER_PROMPT).toContain('Do not ask about or restrict ordinary tools')
+    expect(ASSISTANT_BUILDER_PROMPT).toContain('MCP servers')
+    expect(ASSISTANT_BUILDER_PROMPT).toContain('prefer ask_user_question')
   })
 
   it('lists model- or user-invocable Skills with their invocation policy', async () => {
@@ -581,12 +581,12 @@ describe('HiveService', () => {
     expect(ensureMemberOnline).toHaveBeenCalledOnce()
     expect(leaderAgent.followup).toHaveBeenCalledOnce()
     expect(leaderAgent.followup.mock.calls[0]?.[0]).toMatchObject({
-      source: { kind: 'dsh-hive', plugin: 'dsh-dsh-hive', form: 'relay' },
+      source: { kind: 'dsh-hive', plugin: 'dsh-hive', form: 'relay' },
       content: [{ type: 'text', text: expect.stringContaining(member.id) }],
     })
     expect(Object.keys(added.outbox)).toHaveLength(0)
     expect(service.listMessages(team.id).items).toContainEqual(expect.objectContaining({
-      sender: { kind: 'system', id: 'dsh-dsh-hive' },
+      sender: { kind: 'system', id: 'dsh-hive' },
       recipient: { kind: 'leader', slotId: leader.id },
       type: 'system',
       deliveryState: 'delivered',
@@ -750,12 +750,12 @@ describe('HiveService', () => {
     expect(leaderAgent.followup).toHaveBeenCalledOnce()
     expect(leaderAgent.followup.mock.calls[0]?.[0]).toMatchObject({
       role: 'user',
-      source: { kind: 'dsh-hive', plugin: 'dsh-dsh-hive', form: 'relay' },
+      source: { kind: 'dsh-hive', plugin: 'dsh-hive', form: 'relay' },
       content: [{ type: 'text', text: expect.stringContaining(member.id) }],
     })
     expect(Object.keys(removed.outbox)).toHaveLength(0)
     expect(service.listMessages(team.id).items).toContainEqual(expect.objectContaining({
-      sender: { kind: 'system', id: 'dsh-dsh-hive' },
+      sender: { kind: 'system', id: 'dsh-hive' },
       recipient: { kind: 'leader', slotId: leader.id },
       type: 'system',
       deliveryState: 'delivered',

@@ -10,6 +10,7 @@ import {
   type MemberConversationView,
   type WorkspaceUploadView,
 } from '../transport/contracts.js'
+import { t } from './i18n/index.js'
 
 export async function callHive<M extends HiveMethod>(
   method: M,
@@ -41,7 +42,7 @@ export async function callHive<M extends HiveMethod>(
     }
     return body.value as HiveResult<M>
   } catch (error) {
-    if (controller.signal.aborted) throw new Error(`请求超时：${method}`)
+    if (controller.signal.aborted) throw new Error(t('Request timed out: {method}', { method }))
     throw error
   } finally {
     clearTimeout(timeout)
@@ -71,7 +72,7 @@ export async function uploadHiveFile(teamId: string, file: File): Promise<Worksp
     }
     return body.value as WorkspaceUploadView
   } catch (error) {
-    if (controller.signal.aborted) throw new Error(`文件上传超时：${file.name}`)
+    if (controller.signal.aborted) throw new Error(t('File upload timed out: {name}', { name: file.name }))
     throw error
   } finally {
     clearTimeout(timeout)

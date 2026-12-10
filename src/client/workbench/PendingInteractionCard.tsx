@@ -7,6 +7,7 @@ import type {
   QuestionAnswerView,
 } from '../../transport/contracts.js'
 import css from './ConversationColumn.module.css'
+import { t } from '../i18n/index.js'
 
 export function PendingInteractionCard({
   interaction,
@@ -45,8 +46,8 @@ export function PendingInteractionCard({
     return (
       <article className={`${css.interactionCard} ${css.approvalCard}`} aria-live="polite">
         <header className={css.interactionHeader}>
-          <strong>需要审批</strong>
-          <span>{submitted ? '已提交' : '等待操作'}</span>
+          <strong>{t('需要审批')}</strong>
+          <span>{submitted ? t('已提交') : t('等待操作')}</span>
         </header>
         <div className={css.approvalToolName}>{interaction.toolName}</div>
         {interaction.reason && <p className={css.interactionDescription}>{interaction.reason}</p>}
@@ -56,16 +57,14 @@ export function PendingInteractionCard({
             className={css.interactionSecondaryButton}
             disabled={submitting || submitted}
             onClick={() => { void submitResponse({ kind: 'approval', outcome: 'rejected' }) }}
-          >
-            拒绝
-          </button>
+          >{t('拒绝')}</button>
           <button
             type="button"
             className={css.interactionPrimaryButton}
             disabled={submitting || submitted}
             onClick={() => { void submitResponse({ kind: 'approval', outcome: 'allowed-once' }) }}
           >
-            {submitting ? '提交中…' : submitted ? '已允许' : '允许本次'}
+            {submitting ? t('提交中…') : submitted ? t('已允许') : t('允许本次')}
           </button>
         </div>
         {error && <span className={css.interactionError}>{error}</span>}
@@ -99,8 +98,8 @@ export function PendingInteractionCard({
       }}
     >
       <header className={css.interactionHeader}>
-        <strong>{interaction.questions.some(question => question.intent?.kind === 'plan-review') ? '请审阅方案' : '需要你的回答'}</strong>
-        <span>{interaction.questions.length} 个问题</span>
+        <strong>{interaction.questions.some(question => question.intent?.kind === 'plan-review') ? t('请审阅方案') : t('需要你的回答')}</strong>
+        <span>{t('{count} questions', { count: interaction.questions.length })}</span>
       </header>
       <div className={css.questionList}>
         {interaction.questions.map((question, index) => {
@@ -147,7 +146,7 @@ export function PendingInteractionCard({
                 className={css.questionCustomInput}
                 value={answer.custom ?? ''}
                 rows={2}
-                placeholder={(question.options?.length ?? 0) > 0 ? '其他答案（可选）' : '请输入回答'}
+                placeholder={(question.options?.length ?? 0) > 0 ? t('其他答案（可选）') : t('请输入回答')}
                 onChange={event => {
                   const custom = event.target.value
                   updateAnswer(question.id, current => ({
@@ -167,7 +166,7 @@ export function PendingInteractionCard({
           className={css.interactionPrimaryButton}
           disabled={!complete || submitting || submitted}
         >
-          {submitting ? '提交中…' : submitted ? '已提交' : '提交回答'}
+          {submitting ? t('提交中…') : submitted ? t('已提交') : t('提交回答')}
         </button>
       </div>
       {error && <span className={css.interactionError}>{error}</span>}

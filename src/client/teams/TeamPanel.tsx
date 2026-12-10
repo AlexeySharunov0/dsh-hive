@@ -18,7 +18,7 @@ import { callHive, subscribeHiveConversation } from '../api.js'
 import { AssistantPanel } from '../assistants/AssistantPanel.js'
 import css from '../Hive.module.css'
 import { CrownIcon } from '../icons/CrownIcon.js'
-import { memberStatusLabel, TASK_STATE_LABELS } from '../labels.js'
+import { memberStatusLabel, taskStatusLabel } from '../labels.js'
 import {
   initialVisibleMemberSlots,
   reconcileVisibleMemberSlots,
@@ -30,6 +30,7 @@ import { isTeamExecuting } from '../team-status.js'
 import type { WorkspaceChoice } from '../types.js'
 import { ConversationColumn } from '../workbench/ConversationColumn.js'
 import { WorkspacePanel } from '../workspace/WorkspacePanel.js'
+import { t } from '../i18n/index.js'
 
 export function TeamPanel({
   catalog,
@@ -70,21 +71,17 @@ export function TeamPanel({
     <section className={css.section}>
       {selectedTeam === undefined && <div className={css.sectionHeader}>
         <div>
-          <h2 className={css.sectionHeading}>团队 <span className={css.count}>{teams.length}</span></h2>
-          <p className={css.sectionDescription}>选择 Leader 和成员，共享同一个 Workspace 协作。</p>
+          <h2 className={css.sectionHeading}>{t('团队')}<span className={css.count}>{teams.length}</span></h2>
+          <p className={css.sectionDescription}>{t('选择 Leader 和成员，共享同一个 Workspace 协作。')}</p>
         </div>
         <div className={css.sectionHeaderActions}>
-          <Button variant="outline" onClick={() => { setManagingAssistants(true) }}>
-            管理助手
-          </Button>
-          <Button variant="primary" disabled={assistants.length === 0} onClick={() => { setCreating(true) }}>
-            组建团队
-          </Button>
+          <Button variant="outline" onClick={() => { setManagingAssistants(true) }}>{t('管理助手')}</Button>
+          <Button variant="primary" disabled={assistants.length === 0} onClick={() => { setCreating(true) }}>{t('组建团队')}</Button>
         </div>
       </div>}
       {selectedTeam === undefined
         ? visibleTeams.length === 0
-          ? <Empty text="还没有团队" hint="先通过右上角“管理助手”创建助手，再选择 Leader 和团队成员。" />
+          ? <Empty text={t('还没有团队')} hint={t('先通过右上角“管理助手”创建助手，再选择 Leader 和团队成员。')} />
           : <div className={css.cardList}>{visibleTeams.map(team => (
               <TeamCard
                 key={team.id}
@@ -110,9 +107,9 @@ export function TeamPanel({
       <AnimatedModal
         open={managingAssistants}
         onClose={() => { setManagingAssistants(false) }}
-        title="管理助手"
-        closeLabel="关闭"
-        description="创建和维护可在不同团队间复用的助手模板。"
+        title={t('管理助手')}
+        closeLabel={t('关闭')}
+        description={t('创建和维护可在不同团队间复用的助手模板。')}
         className={css.assistantManagementDialog ?? ''}
         contentClassName={css.assistantManagementDialogContent ?? ''}
       >
@@ -127,9 +124,9 @@ export function TeamPanel({
       <AnimatedModal
         open={creating}
         onClose={() => { setCreating(false) }}
-        title="新建团队"
-        closeLabel="关闭"
-        description="让多个 AI 助手组队协作。一个团队必须有且只有一个 Leader。"
+        title={t('新建团队')}
+        closeLabel={t('关闭')}
+        description={t('让多个 AI 助手组队协作。一个团队必须有且只有一个 Leader。')}
         className={css.teamCreateDialog ?? ''}
         contentClassName={css.teamCreateContent ?? ''}
       >
@@ -212,7 +209,7 @@ function TeamWorkbench({
       refreshTimer.current = undefined
       void load()
     }, 50)
-  }, () => { setError('实时连接已断开，正在等待重连') }, () => {
+  }, () => { setError(t('实时连接已断开，正在等待重连')) }, () => {
     setError(undefined)
     void load()
   }), [load, team.id])
@@ -264,7 +261,7 @@ function TeamWorkbench({
   return (
     <div className={css.workbench}>
       <div className={css.workbenchMainPane}>
-        <div className={css.memberTabs} aria-label="团队成员">
+        <div className={css.memberTabs} aria-label={t('团队成员')}>
         {members.map(member => {
           const conversation = conversations.get(member.id)
           const selected = visibleSlots.includes(member.id)
@@ -286,8 +283,8 @@ function TeamWorkbench({
                   <button
                     type="button"
                     className={css.memberTabRemoveAction}
-                    title={`移出成员 ${member.displayName}`}
-                    aria-label={`移出成员 ${member.displayName}`}
+                    title={t('Remove member {name}', { name: member.displayName })}
+                    aria-label={t('Remove member {name}', { name: member.displayName })}
                     onClick={() => {
                       setMemberActionError(undefined)
                       setMemberToRemove(member)
@@ -320,11 +317,9 @@ function TeamWorkbench({
               setAddMemberOpen(true)
             }}
           >
-            <IconPlusOutlineRegular size={14} />
-            添加助手
-          </Button>
+            <IconPlusOutlineRegular size={14} />{t('添加助手')}</Button>
           <Button variant="ghost" size="sm" className={css.manageButton} onClick={() => { setManagementOpen(value => !value) }}>
-            {managementOpen ? '收起管理' : '团队管理'}
+            {managementOpen ? t('收起管理') : t('团队管理')}
           </Button>
         </span>
         </div>
@@ -336,7 +331,7 @@ function TeamWorkbench({
           <button
             type="button"
             className={css.conversationFocusBackdrop}
-            aria-label="关闭放大对话"
+            aria-label={t('关闭放大对话')}
             onClick={() => { setExpandedSlotId(undefined) }}
           />
         )}
@@ -368,9 +363,9 @@ function TeamWorkbench({
       <AnimatedModal
         open={managementOpen}
         onClose={() => { setManagementOpen(false) }}
-        title="团队管理"
-        description="管理成员、Leader、上下文和团队生命周期。"
-        closeLabel="关闭"
+        title={t('团队管理')}
+        description={t('管理成员、Leader、上下文和团队生命周期。')}
+        closeLabel={t('关闭')}
         className={css.managementDialog ?? ''}
         contentClassName={css.managementDialogContent ?? ''}
       >
@@ -405,9 +400,9 @@ function TeamWorkbench({
           setMemberToRemove(undefined)
           setMemberActionError(undefined)
         }}
-        title="移出团队成员"
-        closeLabel="关闭"
-        description="该成员将停止参与当前团队。"
+        title={t('移出团队成员')}
+        closeLabel={t('关闭')}
+        description={t('该成员将停止参与当前团队。')}
         className={css.memberRemoveDialog ?? ''}
         footer={(
           <>
@@ -418,16 +413,14 @@ function TeamWorkbench({
                 setMemberToRemove(undefined)
                 setMemberActionError(undefined)
               }}
-            >
-              取消
-            </Button>
+            >{t('取消')}</Button>
             <button
               type="button"
               className={`${css.dangerButton} ${css.confirmDangerButton}`}
               disabled={memberActionBusy}
               onClick={() => { void removeMember() }}
             >
-              {memberActionBusy ? '移出中…' : '确认移出'}
+              {memberActionBusy ? t('移出中…') : t('确认移出')}
             </button>
           </>
         )}
@@ -435,8 +428,8 @@ function TeamWorkbench({
         <div className={css.memberRemoveConfirm}>
           <div className={css.memberRemoveIcon} aria-hidden="true">−</div>
           <div>
-            <strong>确定移出“{memberToRemove?.displayName}”？</strong>
-            <p>该成员将停止参与团队；若仍有未完成任务，系统会阻止移出。助手模板和 Session 历史都会保留。</p>
+            <strong>{t('Remove "{name}"?', { name: memberToRemove?.displayName ?? '' })}</strong>
+            <p>{t('该成员将停止参与团队；若仍有未完成任务，系统会阻止移出。助手模板和 Session 历史都会保留。')}</p>
           </div>
           {memberActionError && <div role="alert" className={css.inlineError}>{memberActionError}</div>}
         </div>
@@ -494,24 +487,22 @@ function AddTeamMemberDialog({
       <AnimatedModal
         open={open}
         onClose={close}
-        title="添加助手"
-        description={`选择一个助手加入团队“${team.name}”。同一个助手可以多次加入。`}
-        closeLabel="关闭"
+        title={t('添加助手')}
+        description={t('Pick an assistant for team "{team}". The same assistant can join several times.', { team: team.name })}
+        closeLabel={t('关闭')}
         className={css.addMemberDialog ?? ''}
         contentClassName={css.addMemberDialogContent ?? ''}
       >
         <div className={css.addMemberDialogHeader}>
-          <strong>助手列表</strong>
+          <strong>{t('助手列表')}</strong>
           <div className={css.addMemberDialogHeaderActions}>
-            <span>{assistants.length} 个助手</span>
+            <span>{t('{count} assistants', { count: assistants.length })}</span>
             <Button
               variant="outline"
               size="sm"
               disabled={addingAssistantId !== undefined}
               onClick={() => { setConfiguringAssistants(true) }}
-            >
-              助手配置
-            </Button>
+            >{t('助手配置')}</Button>
           </div>
         </div>
         <div className={css.addMemberMenuList}>
@@ -529,20 +520,20 @@ function AddTeamMemberDialog({
                 <span>{assistant.provider} / {assistant.model}</span>
               </span>
               <span className={css.addMemberOptionAction}>
-                {addingAssistantId === assistant.id ? '添加中…' : <IconPlusOutlineRegular size={14} />}
+                {addingAssistantId === assistant.id ? t('添加中…') : <IconPlusOutlineRegular size={14} />}
               </span>
             </button>
           ))}
-          {assistants.length === 0 && <span className={css.addMemberEmpty}>还没有可添加的助手模板</span>}
+          {assistants.length === 0 && <span className={css.addMemberEmpty}>{t('还没有可添加的助手模板')}</span>}
         </div>
         {error && <div role="alert" className={css.inlineError}>{error}</div>}
       </AnimatedModal>
       <AnimatedModal
         open={configuringAssistants}
         onClose={() => { setConfiguringAssistants(false) }}
-        title="助手配置"
-        closeLabel="关闭"
-        description="创建和维护可在不同团队间复用的助手模板。"
+        title={t('助手配置')}
+        closeLabel={t('关闭')}
+        description={t('创建和维护可在不同团队间复用的助手模板。')}
         className={css.assistantManagementDialog ?? ''}
         contentClassName={css.assistantManagementDialogContent ?? ''}
       >
@@ -574,7 +565,7 @@ function CloneTeamDialog({
   onCreated: (teamId: string) => Promise<void>
 }): JSX.Element {
   const catalogWorkspaces = catalog?.workspaces.filter(workspace => workspace.status === 'ok') ?? []
-  const [name, setName] = useState(`${team.name} 副本`)
+  const [name, setName] = useState(t('{name} copy', { name: team.name }))
   const [workspaceId, setWorkspaceId] = useState(team.workspaceId)
   const [pickedWorkspace, setPickedWorkspace] = useState<WorkspaceChoice>()
   const [saving, setSaving] = useState(false)
@@ -596,7 +587,7 @@ function CloneTeamDialog({
 
   useEffect(() => {
     if (!open) return
-    setName(`${team.name} 副本`)
+    setName(t('{name} copy', { name: team.name }))
     setWorkspaceId(team.workspaceId)
     setPickedWorkspace(undefined)
     setSaving(false)
@@ -649,20 +640,20 @@ function CloneTeamDialog({
     <AnimatedModal
       open={open}
       onClose={close}
-      title="复制团队"
-      closeLabel="关闭"
-      description="复用当前团队配置，并为每位成员创建全新 Session。"
+      title={t('复制团队')}
+      closeLabel={t('关闭')}
+      description={t('复用当前团队配置，并为每位成员创建全新 Session。')}
       className={css.cloneTeamDialog ?? ''}
       contentClassName={css.cloneTeamDialogContent ?? ''}
     >
       <form className={css.cloneTeamForm} onSubmit={(event) => { void submit(event) }}>
         <div className={css.cloneTeamFields}>
-          <Field label="团队名称">
+          <Field label={t('团队名称')}>
             <input
               required
               value={name}
               onChange={event => { setName(event.target.value) }}
-              placeholder="输入团队名称"
+              placeholder={t('输入团队名称')}
               className={css.input}
               autoFocus
             />
@@ -675,7 +666,7 @@ function CloneTeamDialog({
                 onChange={event => { setWorkspaceId(event.target.value) }}
                 className={css.input}
               >
-                <option value="">{workspaces.length === 0 ? '暂无 Workspace' : '请选择 Workspace'}</option>
+                <option value="">{workspaces.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}</option>
                 {workspaces.map(item => <option key={item.id} value={item.id}>{item.title} — {item.path}</option>)}
               </select>
               <Button
@@ -686,15 +677,15 @@ function CloneTeamDialog({
                 className={css.workspacePickButton}
               >
                 <IconFolderOpenOutlineRegular size={16} />
-                {pickingWorkspace ? '选择中…' : '选择文件夹'}
+                {pickingWorkspace ? t('选择中…') : t('选择文件夹')}
               </Button>
             </div>
           </Field>
         </div>
-        <section className={css.cloneTeamMembers} aria-label="复制的团队成员">
+        <section className={css.cloneTeamMembers} aria-label={t('复制的团队成员')}>
           <div className={css.cloneTeamSectionHeader}>
-            <strong>团队成员</strong>
-            <span>{members.length} 人</span>
+            <strong>{t('团队成员')}</strong>
+            <span>{t('{count} members', { count: members.length })}</span>
           </div>
           <div className={css.cloneTeamMemberGrid}>
             {members.map(member => (
@@ -704,17 +695,17 @@ function CloneTeamDialog({
                   <strong title={member.displayName}>{member.displayName}</strong>
                   <span>{member.assistantSnapshot.provider} / {member.assistantSnapshot.model}</span>
                 </span>
-                <span className={css.cloneTeamRole}>{member.role === 'leader' ? 'Leader' : '成员'}</span>
+                <span className={css.cloneTeamRole}>{member.role === 'leader' ? 'Leader' : t('成员')}</span>
               </div>
             ))}
           </div>
         </section>
-        <p className={css.cloneTeamNotice}>不会复制任务、对话上下文、消息历史或运行状态。</p>
+        <p className={css.cloneTeamNotice}>{t('不会复制任务、对话上下文、消息历史或运行状态。')}</p>
         {error && <div role="alert" className={css.inlineError}>{error}</div>}
         <div className={css.cloneTeamActions}>
-          <Button variant="outline" type="button" disabled={saving || pickingWorkspace} onClick={close}>取消</Button>
+          <Button variant="outline" type="button" disabled={saving || pickingWorkspace} onClick={close}>{t('取消')}</Button>
           <Button variant="primary" type="submit" disabled={saving || pickingWorkspace || !name.trim() || !workspaceId}>
-            {saving ? '复制并启动中…' : '复制并启动'}
+            {saving ? t('复制并启动中…') : t('复制并启动')}
           </Button>
         </div>
       </form>
@@ -821,23 +812,21 @@ function TeamCard({
           <strong className={css.teamCardName}>{team.name}</strong>
           <span className={css.teamCardWorkspace}>{team.workspacePath}</span>
         </div>
-        {executing && <span className={`${css.badge} ${css.badgeSuccess ?? ''}`}>任务执行中</span>}
+        {executing && <span className={`${css.badge} ${css.badgeSuccess ?? ''}`}>{t('任务执行中')}</span>}
       </header>
 
-      <section className={css.teamMemberSection} aria-label="团队成员">
+      <section className={css.teamMemberSection} aria-label={t('团队成员')}>
         <div className={css.teamSectionHeader}>
-          <strong>团队成员</strong>
+          <strong>{t('团队成员')}</strong>
           <span className={css.teamSectionActions}>
-            <span>{members.length} 人</span>
+            <span>{t('{count} members', { count: members.length })}</span>
             <button
               type="button"
               className={css.addMemberButton}
               disabled={busy}
               onClick={() => { setAddingMember(true) }}
             >
-              <IconPlusOutlineRegular size={14} />
-              添加助手
-            </button>
+              <IconPlusOutlineRegular size={14} />{t('添加助手')}</button>
           </span>
         </div>
         <div className={css.memberGrid}>
@@ -859,9 +848,7 @@ function TeamCard({
                     className={`${css.memberRole} ${css.memberRoleAction}`}
                     disabled={busy}
                     onClick={() => { void changeLeader(member.id) }}
-                  >
-                    设为 Leader
-                  </button>}
+                  >{t('设为 Leader')}</button>}
                 {member.id !== team.leaderSlotId && (
                   <button
                     type="button"
@@ -871,9 +858,7 @@ function TeamCard({
                       setError(undefined)
                       setMemberToRemove({ slotId: member.id, displayName: member.displayName })
                     }}
-                  >
-                    移出
-                  </button>
+                  >{t('移出')}</button>
                 )}
               </span>
             </div>
@@ -882,8 +867,8 @@ function TeamCard({
       </section>
       <div className={`${css.contextResetPanel} ${css.cloneTeamPanel ?? ''}`}>
         <div className={css.contextResetCopy}>
-          <strong>复制团队</strong>
-          <span>复用当前成员和配置，为所有成员创建全新 Session。</span>
+          <strong>{t('复制团队')}</strong>
+          <span>{t('复用当前成员和配置，为所有成员创建全新 Session。')}</span>
         </div>
         <Button
           variant="outline"
@@ -892,17 +877,15 @@ function TeamCard({
             setError(undefined)
             setCloneOpen(true)
           }}
-        >
-          复制团队
-        </Button>
+        >{t('复制团队')}</Button>
       </div>
       {tasks.length > 0 && (
         <div className={css.taskList}>
-          <strong className={css.taskTitle}>任务板</strong>
+          <strong className={css.taskTitle}>{t('任务板')}</strong>
           {tasks.map(task => (
             <div key={task.id} className={css.memberRow}>
               <span>{task.title}</span>
-              <span className={css.muted}>{TASK_STATE_LABELS[task.status] ?? task.status}{task.ownerSlotId ? ` · ${team.members[task.ownerSlotId]?.displayName ?? '已移除成员'}` : ''}</span>
+              <span className={css.muted}>{taskStatusLabel(task.status)}{task.ownerSlotId ? ` · ${team.members[task.ownerSlotId]?.displayName ?? t('已移除成员')}` : ''}</span>
             </div>
           ))}
         </div>
@@ -910,8 +893,8 @@ function TeamCard({
       {team.state !== 'deleting' && team.state !== 'delete_blocked' && (
         <div className={css.contextResetPanel}>
           <div className={css.contextResetCopy}>
-            <strong>清空任务与上下文</strong>
-            <span>停止所有成员并清空任务板，为每位成员换用全新 Session。Workspace 文件和团队配置不变。</span>
+            <strong>{t('清空任务与上下文')}</strong>
+            <span>{t('停止所有成员并清空任务板，为每位成员换用全新 Session。Workspace 文件和团队配置不变。')}</span>
           </div>
           <button
             type="button"
@@ -922,14 +905,14 @@ function TeamCard({
               setResetOpen(true)
             }}
           >
-            {busy ? '处理中…' : '清空'}
+            {busy ? t('处理中…') : t('清空')}
           </button>
         </div>
       )}
       <div className={`${css.contextResetPanel} ${css.dissolvePanel}`}>
         <div className={css.contextResetCopy}>
-          <strong>解散团队</strong>
-          <span>永久删除团队、任务和团队消息；助手模板与 Workspace 文件保留，旧 Session 日志不再恢复。</span>
+          <strong>{t('解散团队')}</strong>
+          <span>{t('永久删除团队、任务和团队消息；助手模板与 Workspace 文件保留，旧 Session 日志不再恢复。')}</span>
         </div>
         <button
           type="button"
@@ -940,7 +923,7 @@ function TeamCard({
             setDissolveOpen(true)
           }}
         >
-          {team.state === 'deleting' ? '解散中…' : team.state === 'delete_blocked' ? '重试解散' : '解散团队'}
+          {team.state === 'deleting' ? t('解散中…') : team.state === 'delete_blocked' ? t('重试解散') : t('解散团队')}
         </button>
       </div>
         {error && !dissolveOpen && !resetOpen && memberToRemove === undefined && <div role="alert" className={css.inlineError}>{error}</div>}
@@ -968,9 +951,9 @@ function TeamCard({
           setMemberToRemove(undefined)
           setError(undefined)
         }}
-        title="移出团队成员"
-        closeLabel="关闭"
-        description="该成员将停止参与当前团队。"
+        title={t('移出团队成员')}
+        closeLabel={t('关闭')}
+        description={t('该成员将停止参与当前团队。')}
         className={css.memberRemoveDialog ?? ''}
         footer={(
           <>
@@ -981,16 +964,14 @@ function TeamCard({
                 setMemberToRemove(undefined)
                 setError(undefined)
               }}
-            >
-              取消
-            </Button>
+            >{t('取消')}</Button>
             <button
               type="button"
               className={`${css.dangerButton} ${css.confirmDangerButton}`}
               disabled={busy}
               onClick={() => { void removeMember() }}
             >
-              {busy ? '移出中…' : '确认移出'}
+              {busy ? t('移出中…') : t('确认移出')}
             </button>
           </>
         )}
@@ -998,8 +979,8 @@ function TeamCard({
         <div className={css.memberRemoveConfirm}>
           <div className={css.memberRemoveIcon} aria-hidden="true">−</div>
           <div>
-            <strong>确定移出“{memberToRemove?.displayName}”？</strong>
-            <p>该成员将停止参与团队；若仍有未完成任务，系统会阻止移出。助手模板和 Session 历史都会保留。</p>
+            <strong>{t('Remove "{name}"?', { name: memberToRemove?.displayName ?? '' })}</strong>
+            <p>{t('该成员将停止参与团队；若仍有未完成任务，系统会阻止移出。助手模板和 Session 历史都会保留。')}</p>
           </div>
           {error && <div role="alert" className={css.inlineError}>{error}</div>}
         </div>
@@ -1011,9 +992,9 @@ function TeamCard({
           setResetOpen(false)
           setError(undefined)
         }}
-        title="清空任务与上下文"
-        closeLabel="关闭"
-        description="所有成员将换用全新的对话上下文。"
+        title={t('清空任务与上下文')}
+        closeLabel={t('关闭')}
+        description={t('所有成员将换用全新的对话上下文。')}
         className={css.teamResetDialog ?? ''}
         footer={(
           <>
@@ -1024,16 +1005,14 @@ function TeamCard({
                 setResetOpen(false)
                 setError(undefined)
               }}
-            >
-              取消
-            </Button>
+            >{t('取消')}</Button>
             <button
               type="button"
               className={`${css.dangerButton} ${css.confirmDangerButton}`}
               disabled={busy}
               onClick={() => { void resetTeam() }}
             >
-              {busy ? '清空中…' : '确认清空'}
+              {busy ? t('清空中…') : t('确认清空')}
             </button>
           </>
         )}
@@ -1041,8 +1020,8 @@ function TeamCard({
         <div className={css.teamResetConfirm}>
           <div className={css.teamResetIcon} aria-hidden="true">↻</div>
           <div>
-            <strong>确定清空“{team.name}”的任务与上下文？</strong>
-            <p>所有成员会停止，任务板和待处理消息会被清空，并换用全新 Session。Workspace 文件、团队配置和旧 Session 日志会保留。</p>
+            <strong>{t('Clear tasks and context for "{name}"?', { name: team.name })}</strong>
+            <p>{t('所有成员会停止，任务板和待处理消息会被清空，并换用全新 Session。Workspace 文件、团队配置和旧 Session 日志会保留。')}</p>
           </div>
           {error && <div role="alert" className={css.inlineError}>{error}</div>}
         </div>
@@ -1054,9 +1033,9 @@ function TeamCard({
           setDissolveOpen(false)
           setError(undefined)
         }}
-        title="解散团队"
-        closeLabel="关闭"
-        description="此操作无法撤销。"
+        title={t('解散团队')}
+        closeLabel={t('关闭')}
+        description={t('此操作无法撤销。')}
         className={css.teamDissolveDialog ?? ''}
         footer={(
           <>
@@ -1067,16 +1046,14 @@ function TeamCard({
                 setDissolveOpen(false)
                 setError(undefined)
               }}
-            >
-              取消
-            </Button>
+            >{t('取消')}</Button>
             <button
               type="button"
               className={`${css.dangerButton} ${css.confirmDangerButton}`}
               disabled={busy}
               onClick={() => { void dissolve() }}
             >
-              {busy ? '解散中…' : '确认解散'}
+              {busy ? t('解散中…') : t('确认解散')}
             </button>
           </>
         )}
@@ -1084,8 +1061,8 @@ function TeamCard({
         <div className={css.teamDissolveConfirm}>
           <div className={css.teamDissolveIcon} aria-hidden="true">!</div>
           <div>
-            <strong>确定解散“{team.name}”？</strong>
-            <p>所有成员将停止，团队任务、消息和配置会被永久删除。助手模板与 Workspace 文件会保留。</p>
+            <strong>{t('Dissolve "{name}"?', { name: team.name })}</strong>
+            <p>{t('所有成员将停止，团队任务、消息和配置会被永久删除。助手模板与 Workspace 文件会保留。')}</p>
           </div>
           {error && <div role="alert" className={css.inlineError}>{error}</div>}
         </div>
@@ -1207,14 +1184,14 @@ function TeamForm({
       <div className={css.teamBuilderGrid}>
         <section className={css.assistantPicker}>
           <div className={css.builderSectionHeading}>
-            <strong>所有助手 <span className={css.count}>{assistants.length}</span></strong>
+            <strong>{t('所有助手')}<span className={css.count}>{assistants.length}</span></strong>
           </div>
           <input
             type="search"
             value={query}
             onChange={event => { setQuery(event.target.value) }}
-            placeholder="搜索助手、Provider 或模型"
-            aria-label="搜索助手"
+            placeholder={t('搜索助手、Provider 或模型')}
+            aria-label={t('搜索助手')}
             className={css.builderSearch}
           />
           <div className={css.assistantPickList}>
@@ -1231,21 +1208,21 @@ function TeamForm({
                   type="button"
                   className={css.assistantAddButton}
                   onClick={() => { addAssistant(assistant) }}
-                  aria-label={`添加 ${assistant.name}`}
+                  aria-label={t('Add {name}', { name: assistant.name })}
                 >
                   <IconPlusOutlineRegular size={16} />
                 </button>
               </div>
             ))}
-            {filteredAssistants.length === 0 && <Empty text="没有匹配的助手" />}
+            {filteredAssistants.length === 0 && <Empty text={t('没有匹配的助手')} />}
           </div>
         </section>
 
         <section className={css.selectedMembers}>
           <div className={css.builderSectionHeading}>
             <div>
-              <strong>已选成员 {members.length}</strong>
-              <p>选择团队成员并指定一个 Leader。同一助手可多次选择。</p>
+              <strong>{t('Selected members: {count}', { count: members.length })}</strong>
+              <p>{t('选择团队成员并指定一个 Leader。同一助手可多次选择。')}</p>
             </div>
             <span className={css.leaderLegend}>Leader</span>
           </div>
@@ -1253,8 +1230,8 @@ function TeamForm({
             {members.length === 0
               ? (
                   <div className={css.memberEmpty}>
-                    <strong>至少选择一个助手当团队 Leader。</strong>
-                    <span>从左侧助手列表添加成员。</span>
+                    <strong>{t('至少选择一个助手当团队 Leader。')}</strong>
+                    <span>{t('从左侧助手列表添加成员。')}</span>
                   </div>
                 )
               : members.map(member => {
@@ -1266,17 +1243,17 @@ function TeamForm({
                         {assistant?.name.slice(0, 1).toLocaleUpperCase() ?? '?'}
                       </div>
                       <div className={css.selectedMemberCopy}>
-                        <strong>{assistant?.name ?? '助手'}</strong>
+                        <strong>{assistant?.name ?? t('助手')}</strong>
                         <span>{assistant?.provider} / {assistant?.model}</span>
                       </div>
                       {leader
                         ? <span className={css.leaderBadge}>Leader</span>
-                        : <button type="button" className={css.setLeaderButton} onClick={() => { setLeaderKey(member.key) }}>设为 Leader</button>}
+                        : <button type="button" className={css.setLeaderButton} onClick={() => { setLeaderKey(member.key) }}>{t('设为 Leader')}</button>}
                       <button
                         type="button"
                         className={css.removeDraftMember}
                         onClick={() => { removeMember(member.key) }}
-                        aria-label={`移除 ${assistant?.name ?? '助手'}`}
+                        aria-label={t('Remove {name}', { name: assistant?.name ?? t('助手') })}
                       >
                         <IconCloseOutlineRegular size={14} />
                       </button>
@@ -1285,13 +1262,13 @@ function TeamForm({
                 })}
           </div>
           <div className={css.teamFields}>
-            <Field label="团队名称">
-              <input required value={name} onChange={event => { setName(event.target.value) }} placeholder="输入团队名称" className={css.input} />
+            <Field label={t('团队名称')}>
+              <input required value={name} onChange={event => { setName(event.target.value) }} placeholder={t('输入团队名称')} className={css.input} />
             </Field>
             <Field label="Workspace">
               <div className={css.workspacePickerRow}>
                 <select required value={workspaceId} onChange={event => { setWorkspaceId(event.target.value) }} className={css.input}>
-                  <option value="">{workspaces.length === 0 ? '暂无 Workspace' : '请选择 Workspace'}</option>
+                  <option value="">{workspaces.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}</option>
                   {workspaces.map(item => <option key={item.id} value={item.id}>{item.title} — {item.path}</option>)}
                 </select>
                 <Button
@@ -1302,22 +1279,20 @@ function TeamForm({
                   className={css.workspacePickButton}
                 >
                   <IconFolderOpenOutlineRegular size={16} />
-                  {pickingWorkspace ? '选择中…' : '选择文件夹'}
+                  {pickingWorkspace ? t('选择中…') : t('选择文件夹')}
                 </Button>
               </div>
             </Field>
             <label className={css.checkboxRow}>
-              <input type="checkbox" checked={directMemberChat} onChange={event => { setDirectMemberChat(event.target.checked) }} />
-              允许用户和普通成员直接通信
-            </label>
+              <input type="checkbox" checked={directMemberChat} onChange={event => { setDirectMemberChat(event.target.checked) }} />{t('允许用户和普通成员直接通信')}</label>
           </div>
         </section>
       </div>
       {error && <div role="alert" className={css.inlineError}>{error}</div>}
       <div className={css.teamBuilderActions}>
-        <Button variant="outline" onClick={onCancel} disabled={saving}>取消</Button>
+        <Button variant="outline" onClick={onCancel} disabled={saving}>{t('取消')}</Button>
         <Button variant="primary" type="submit" disabled={saving || !canSubmit}>
-          {saving ? '创建并启动中…' : '创建并启动'}
+          {saving ? t('创建并启动中…') : t('创建并启动')}
         </Button>
       </div>
     </form>

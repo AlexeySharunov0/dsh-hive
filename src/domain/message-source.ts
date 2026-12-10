@@ -17,7 +17,7 @@ declare module '@deepseek-ai/dsh-llm' {
   }
 }
 
-export const HIVE_SOURCE_PLUGIN = 'dsh-dsh-hive'
+export const HIVE_SOURCE_PLUGIN = 'dsh-hive'
 
 export const AGENT_TEAM_MESSAGE_SOURCE = {
   kind: 'dsh-hive',

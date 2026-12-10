@@ -1,40 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { PERMISSION_LABELS, TASK_STATE_LABELS, taskStatusLabel } from '../src/client/labels.js'
+import { taskStatusLabel, memberStatusLabel, permissionLabel } from '../src/client/labels.js'
+import { setLocale } from '../src/client/i18n/index.js'
 
-describe('taskStatusLabel', () => {
-  it.each([
-    ['pending', '待处理'],
-    ['assigned', '已分配'],
-    ['running', '进行中'],
-    ['blocked', '受阻'],
-    ['completed', '已完成'],
-    ['failed', '失败'],
-    ['cancelled', '已取消'],
-  ])('maps %s to its Chinese label', (status, label) => {
-    expect(taskStatusLabel(status)).toBe(label)
+describe('status labels', () => {
+  it('translates task states', () => {
+    setLocale('en')
+    expect(taskStatusLabel('pending')).toBe('Pending')
+    expect(taskStatusLabel('running')).toBe('In progress')
+    expect(taskStatusLabel('blocked')).toBe('Blocked')
+    expect(taskStatusLabel('completed')).toBe('Completed')
   })
 
-  it.each(['paused', 'unknown_state', ''])('returns an unknown status %j as-is', status => {
-    expect(taskStatusLabel(status)).toBe(status)
+  it('translates member states', () => {
+    setLocale('ru')
+    expect(memberStatusLabel('idle')).toBe('Свободен')
+    expect(memberStatusLabel('waiting_approval')).toBe('Ждёт подтверждения')
   })
 
-  it('keeps TASK_STATE_LABELS intact', () => {
-    expect(TASK_STATE_LABELS).toEqual({
-      pending: '待处理',
-      assigned: '已分配',
-      running: '进行中',
-      blocked: '受阻',
-      completed: '已完成',
-      failed: '失败',
-      cancelled: '已取消',
-    })
+  it('translates permission presets and keeps unknown values', () => {
+    setLocale('en')
+    expect(permissionLabel('read-only')).toBe('Read only')
+    expect(permissionLabel('custom-preset', 'Custom')).toBe('Custom')
   })
 
-  it('keeps PERMISSION_LABELS intact', () => {
-    expect(PERMISSION_LABELS).toEqual({
-      'read-only': '只读',
-      'workspace-write': '工作区可写',
-      'danger-full-access': '完全访问',
-    })
+  it('returns unknown statuses as-is', () => {
+    setLocale('en')
+    expect(taskStatusLabel('paused')).toBe('paused')
+    expect(memberStatusLabel('')).toBe('')
   })
 })

@@ -247,8 +247,14 @@ async function dispatch(service: HiveService, request: HiveRequest): Promise<unk
         provider: z.string().trim().min(1).max(200),
         model: z.string().trim().min(1).max(500),
         content: z.string().trim().min(1).max(32_000),
+        locale: z.enum(['en', 'zh', 'ru']).optional(),
       }).strict().parse(request.payload)
-      return service.startAssistantBuilderConversation(payload.provider, payload.model, payload.content)
+      return service.startAssistantBuilderConversation(
+        payload.provider,
+        payload.model,
+        payload.content,
+        payload.locale,
+      )
     }
     case 'assistant.builder.get': {
       const payload = z.object({ sessionId: z.string().trim().min(1).max(200) }).strict().parse(request.payload)

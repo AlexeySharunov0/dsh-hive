@@ -19,6 +19,7 @@ import type {
 import { callHive, subscribeHiveWorkspace } from '../api.js'
 import { AnimatedModal } from '../shared.js'
 import css from './WorkspacePanel.module.css'
+import { t } from '../i18n/index.js'
 
 export function WorkspacePanel({
   team,
@@ -103,22 +104,22 @@ export function WorkspacePanel({
         <div className={css.workspaceHeader}>
           <div><strong>Workspace</strong><span>{team.workspacePath}</span></div>
           <div className={css.workspaceHeaderActions}>
-            <Tooltip label={refreshing ? '刷新中…' : '刷新 Workspace'} side="bottom" delayMs={400}>
+            <Tooltip label={refreshing ? t('刷新中…') : t('刷新 Workspace')} side="bottom" delayMs={400}>
               <button
                 type="button"
                 className={`${css.workspaceRefreshButton} ${refreshing ? css.workspaceRefreshButtonBusy : ''}`}
                 disabled={refreshing}
-                aria-label={refreshing ? '正在刷新 Workspace' : '刷新 Workspace'}
+                aria-label={refreshing ? t('正在刷新 Workspace') : t('刷新 Workspace')}
                 onClick={() => { void load() }}
               >
                 <IconRefreshOutlineRegular size={16} />
               </button>
             </Tooltip>
-            <Tooltip label="收起 Workspace" side="bottom" delayMs={400}>
+            <Tooltip label={t('收起 Workspace')} side="bottom" delayMs={400}>
               <button
                 type="button"
                 className={css.workspaceRefreshButton}
-                aria-label="收起 Workspace"
+                aria-label={t('收起 Workspace')}
                 onClick={onCollapse}
               >
                 <IconChevronRightOutlineRegular size={14} />
@@ -126,14 +127,14 @@ export function WorkspacePanel({
             </Tooltip>
           </div>
         </div>
-        <div className={css.workspaceTabs} role="tablist" aria-label="Workspace 视图">
+        <div className={css.workspaceTabs} role="tablist" aria-label={t('Workspace 视图')}>
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'files'}
             className={activeTab === 'files' ? css.workspaceTabActive : ''}
             onClick={() => { setActiveTab('files') }}
-          >文件</button>
+          >{t('文件')}</button>
           <button
             type="button"
             role="tab"
@@ -141,7 +142,7 @@ export function WorkspacePanel({
             className={activeTab === 'changes' ? css.workspaceTabActive : ''}
             onClick={() => { setActiveTab('changes') }}
           >
-            变更
+            {t('变更')}
             {gitStatus?.state === 'repository' && gitStatus.changes.length > 0
               ? <span>{gitStatus.changes.length}</span>
               : null}
@@ -160,7 +161,7 @@ export function WorkspacePanel({
                 />
               ))}
               {entries.length === 0 && !fileError && (
-                <span className={css.fileEmpty}>{fileRefreshing ? '正在读取目录…' : '目录为空'}</span>
+                <span className={css.fileEmpty}>{fileRefreshing ? t('正在读取目录…') : t('目录为空')}</span>
               )}
               {fileError && <span className={css.fileError}>{fileError}</span>}
             </div>
@@ -200,13 +201,13 @@ function WorkspaceChanges({
   onOpenDiff: (target: WorkspaceDiffTarget) => void
 }): JSX.Element {
   if (error !== undefined) return <span className={css.fileError}>{error}</span>
-  if (status === undefined) return <span className={css.fileEmpty}>{refreshing ? '正在读取 Git 状态…' : '暂无状态'}</span>
+  if (status === undefined) return <span className={css.fileEmpty}>{refreshing ? t('正在读取 Git 状态…') : t('暂无状态')}</span>
   if (status.state === 'not-repository') {
     return (
       <div className={css.workspaceGitEmpty}>
         <span><IconBranchOutlineRegular size={20} /></span>
-        <strong>当前 Workspace 不是 Git 仓库</strong>
-        <p>仍可在“文件”中浏览工作区内容。</p>
+        <strong>{t('当前 Workspace 不是 Git 仓库')}</strong>
+        <p>{t('仍可在“文件”中浏览工作区内容。')}</p>
       </div>
     )
   }
@@ -214,8 +215,8 @@ function WorkspaceChanges({
     return (
       <div className={css.workspaceGitEmpty}>
         <span><IconBranchOutlineRegular size={20} /></span>
-        <strong>没有未提交变更</strong>
-        <p>Workspace 当前处于干净状态。</p>
+        <strong>{t('没有未提交变更')}</strong>
+        <p>{t('Workspace 当前处于干净状态。')}</p>
       </div>
     )
   }
@@ -226,11 +227,11 @@ function WorkspaceChanges({
   const untracked = status.changes.filter(change => change.kind === 'untracked')
   return (
     <div className={css.workspaceChanges}>
-      <WorkspaceChangeGroup title="冲突" changes={conflicted} scope="unstaged" onOpenDiff={onOpenDiff} />
-      <WorkspaceChangeGroup title="已暂存" changes={staged} scope="staged" onOpenDiff={onOpenDiff} />
-      <WorkspaceChangeGroup title="已修改" changes={modified} scope="unstaged" onOpenDiff={onOpenDiff} />
-      <WorkspaceChangeGroup title="未跟踪" changes={untracked} scope="unstaged" onOpenDiff={onOpenDiff} />
-      {status.truncated && <span className={css.workspaceChangesTruncated}>变更过多，仅显示前 2000 项。</span>}
+      <WorkspaceChangeGroup title={t('冲突')} changes={conflicted} scope="unstaged" onOpenDiff={onOpenDiff} />
+      <WorkspaceChangeGroup title={t('已暂存')} changes={staged} scope="staged" onOpenDiff={onOpenDiff} />
+      <WorkspaceChangeGroup title={t('已修改')} changes={modified} scope="unstaged" onOpenDiff={onOpenDiff} />
+      <WorkspaceChangeGroup title={t('未跟踪')} changes={untracked} scope="unstaged" onOpenDiff={onOpenDiff} />
+      {status.truncated && <span className={css.workspaceChangesTruncated}>{t('变更过多，仅显示前 2000 项。')}</span>}
     </div>
   )
 }
@@ -255,7 +256,7 @@ function WorkspaceChangeGroup({
           type="button"
           className={css.workspaceChangeRow}
           key={`${title}:${change.path}`}
-          title={`预览 ${change.path}`}
+          title={t('Preview {path}', { path: change.path })}
           onClick={() => { onOpenDiff({ change, scope }) }}
         >
           <span className={`${css.workspaceChangeCode} ${workspaceChangeTone(change)}`}>
@@ -311,13 +312,13 @@ function WorkspaceDiffDialog({
     return () => { active = false }
   }, [layout, target, teamId, themeType])
 
-  const scopeLabel = target?.scope === 'staged' ? '已暂存' : '工作区'
+  const scopeLabel = target?.scope === 'staged' ? t('已暂存') : t('工作区')
   const hasTextPatch = diff !== undefined && !diff.binary && diff.html.length > 0
   return (
     <AnimatedModal
       open={target !== undefined}
       onClose={onClose}
-      title={target?.change.path ?? '文件变更'}
+      title={target?.change.path ?? t('文件变更')}
       className={css.workspaceDiffDialog ?? ''}
       headless
     >
@@ -325,35 +326,35 @@ function WorkspaceDiffDialog({
         <header className={css.workspaceDiffHeader}>
           <div className={css.workspaceDiffHeading}>
             <div className={css.workspaceDiffTitleRow}>
-              <h2>{target?.change.path ?? '文件变更'}</h2>
+              <h2>{target?.change.path ?? t('文件变更')}</h2>
               <span>{workspaceChangeLabel(target?.change.kind)}</span>
             </div>
-            <p>{scopeLabel}变更 · 只读预览</p>
+            <p>{t('{scope} changes · read-only preview', { scope: scopeLabel })}</p>
           </div>
           <div className={css.workspaceDiffHeaderActions}>
-            <div className={css.workspaceDiffLayout} role="group" aria-label="Diff 布局">
+            <div className={css.workspaceDiffLayout} role="group" aria-label={t('Diff 布局')}>
               <button
                 type="button"
                 className={layout === 'unified' ? css.workspaceDiffLayoutActive : ''}
                 onClick={() => { setLayout('unified') }}
-              >统一</button>
+              >{t('统一')}</button>
               <button
                 type="button"
                 className={layout === 'split' ? css.workspaceDiffLayoutActive : ''}
                 onClick={() => { setLayout('split') }}
-              >分栏</button>
+              >{t('分栏')}</button>
             </div>
-            <button type="button" className={css.workspaceDiffClose} aria-label="关闭变更预览" onClick={onClose}>
+            <button type="button" className={css.workspaceDiffClose} aria-label={t('关闭变更预览')} onClick={onClose}>
               <IconCloseOutlineRegular size={16} />
             </button>
           </div>
         </header>
         <div className={css.workspaceDiffBody}>
-          {loading && <div className={css.workspaceDiffState}>正在读取文件变更…</div>}
+          {loading && <div className={css.workspaceDiffState}>{t('正在读取文件变更…')}</div>}
           {error && <div role="alert" className={css.workspaceDiffError}>{error}</div>}
-          {diff?.binary && <div className={css.workspaceDiffState}>二进制文件无法显示文本 Diff。</div>}
+          {diff?.binary && <div className={css.workspaceDiffState}>{t('二进制文件无法显示文本 Diff。')}</div>}
           {diff !== undefined && !diff.binary && !hasTextPatch && (
-            <div className={css.workspaceDiffState}>这个文件只有元数据变化，没有可显示的文本差异。</div>
+            <div className={css.workspaceDiffState}>{t('这个文件只有元数据变化，没有可显示的文本差异。')}</div>
           )}
           {hasTextPatch && diff !== undefined && <WorkspaceDiffHtml html={diff.html} />}
         </div>
@@ -388,14 +389,14 @@ function useHarnessThemeType(): 'light' | 'dark' {
 }
 
 function workspaceChangeLabel(kind: WorkspaceGitChangeView['kind'] | undefined): string {
-  if (kind === 'added') return '新增文件'
-  if (kind === 'deleted') return '删除文件'
-  if (kind === 'renamed') return '重命名'
-  if (kind === 'copied') return '复制文件'
-  if (kind === 'unmerged') return '冲突文件'
-  if (kind === 'untracked') return '未跟踪文件'
-  if (kind === 'type-changed') return '类型变化'
-  return '修改文件'
+  if (kind === 'added') return t('新增文件')
+  if (kind === 'deleted') return t('删除文件')
+  if (kind === 'renamed') return t('重命名')
+  if (kind === 'copied') return t('复制文件')
+  if (kind === 'unmerged') return t('冲突文件')
+  if (kind === 'untracked') return t('未跟踪文件')
+  if (kind === 'type-changed') return t('类型变化')
+  return t('修改文件')
 }
 
 function workspaceChangeCode(change: WorkspaceGitChangeView): string {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ModelCapabilitiesView } from '../transport/contracts.js'
 import { callHive } from './api.js'
+import { t } from './i18n/index.js'
 
 export interface ModelCapabilitiesState {
   value?: ModelCapabilitiesView
@@ -50,6 +51,6 @@ export function reasoningEffortLabel(
 export function defaultReasoningLabel(capabilities: ModelCapabilitiesView | undefined): string {
   const defaultEffort = capabilities?.reasoning?.defaultEffort
   return defaultEffort === undefined
-    ? '模型默认'
-    : `模型默认（${reasoningEffortLabel(capabilities, defaultEffort)}）`
+    ? t('模型默认')
+    : t('Model default ({effort})', { effort: reasoningEffortLabel(capabilities, defaultEffort) })
 }

@@ -2738,3 +2738,20 @@ textarea.input {
     animation: none;
   }
 }
+
+.localeSelect {
+  height: 28px;
+  padding: 0 var(--dsw-space-2, 8px);
+  border: 1px solid var(--dsw-color-border-subtle, rgba(0, 0, 0, 0.12));
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-color-surface-raised, transparent);
+  color: var(--dsw-color-text-primary, inherit);
+  font-size: 12px;
+}
+
+.settingsHeaderActions,
+.shellHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: var(--dsw-space-2, 8px);
+}

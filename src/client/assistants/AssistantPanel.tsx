@@ -22,12 +22,13 @@ import type {
 import { callHive, subscribeAssistantBuilderConversation } from '../api.js'
 import css from '../Hive.module.css'
 import { shouldSubmitComposer } from '../keyboard.js'
-import { PERMISSION_LABELS } from '../labels.js'
+import { permissionLabel } from '../labels.js'
 import { defaultReasoningLabel, useModelCapabilities } from '../model-reasoning.js'
 import { AnimatedModal, Empty, Field, MARKDOWN_LABELS } from '../shared.js'
 import { ConversationNodeView } from '../workbench/ConversationColumn.js'
 import { PendingInteractionCard } from '../workbench/PendingInteractionCard.js'
 import conversationCss from '../workbench/ConversationColumn.module.css'
+import { getLocale, t } from '../i18n/index.js'
 
 const ASSISTANT_FORM_ID = 'dsh-hive-assistant-form'
 const ASSISTANT_EDIT_FORM_ID = 'dsh-hive-assistant-edit-form'
@@ -49,24 +50,24 @@ export function AssistantPanel({
     <section className={css.section}>
       <div className={css.sectionHeader}>
         <div>
-          <h2 className={css.sectionHeading}>助手模板 <span className={css.count}>{assistants.length}</span></h2>
-          <p className={css.sectionDescription}>助手是可复用模板，解散团队不会删除助手。</p>
+          <h2 className={css.sectionHeading}>{t('助手模板')}<span className={css.count}>{assistants.length}</span></h2>
+          <p className={css.sectionDescription}>{t('助手是可复用模板，解散团队不会删除助手。')}</p>
         </div>
         <div className={css.sectionHeaderActions}>
-          <Button variant="primary" onClick={() => { setCreating(true) }}>手动新建</Button>
+          <Button variant="primary" onClick={() => { setCreating(true) }}>{t('手动新建')}</Button>
         </div>
       </div>
       <article className={css.assistantBuilderCard}>
         <div className={css.assistantBuilderAvatar} aria-hidden="true">AI</div>
         <div className={css.assistantBuilderCopy}>
-          <span className={css.assistantBuilderEyebrow}>内置 · 默认</span>
-          <strong>团队 Agent 小助手</strong>
-          <p>描述你需要的角色，它会询问必要参数、整理长期提示词，并在确认后创建助手。</p>
+          <span className={css.assistantBuilderEyebrow}>{t('内置 · 默认')}</span>
+          <strong>{t('团队 Agent 小助手')}</strong>
+          <p>{t('描述你需要的角色，它会询问必要参数、整理长期提示词，并在确认后创建助手。')}</p>
         </div>
-        <Button variant="primary" onClick={() => { setBuilderOpen(true) }}>开始对话</Button>
+        <Button variant="primary" onClick={() => { setBuilderOpen(true) }}>{t('开始对话')}</Button>
       </article>
       {assistants.length === 0
-        ? <Empty text="还没有助手模板" hint="创建助手后，就可以把它作为 Leader 或普通成员加入不同团队。" />
+        ? <Empty text={t('还没有助手模板')} hint={t('创建助手后，就可以把它作为 Leader 或普通成员加入不同团队。')} />
         : (
             <div className={css.cardGrid}>
               {assistants.map(assistant => (
@@ -82,9 +83,9 @@ export function AssistantPanel({
       <AnimatedModal
         open={builderOpen}
         onClose={() => { setBuilderOpen(false) }}
-        title="团队 Agent 小助手"
-        closeLabel="关闭"
-        description="通过对话设计助手，完整配置会在你确认后保存到助手模板库。"
+        title={t('团队 Agent 小助手')}
+        closeLabel={t('关闭')}
+        description={t('通过对话设计助手，完整配置会在你确认后保存到助手模板库。')}
         className={css.assistantBuilderDialog ?? ''}
         contentClassName={css.assistantBuilderDialogContent ?? ''}
       >
@@ -93,21 +94,21 @@ export function AssistantPanel({
       <AnimatedModal
         open={creating}
         onClose={() => { setCreating(false) }}
-        title="新建助手"
-        closeLabel="关闭"
-        description="配置可复用的模型、权限与长期规则。具体任务在团队启动后发送。"
+        title={t('新建助手')}
+        closeLabel={t('关闭')}
+        description={t('配置可复用的模型、权限与长期规则。具体任务在团队启动后发送。')}
         className={css.assistantDialog ?? ''}
         contentClassName={css.modalScrollContent ?? ''}
         footer={(
           <>
-            <Button variant="outline" onClick={() => { setCreating(false) }} disabled={assistantSaving}>取消</Button>
+            <Button variant="outline" onClick={() => { setCreating(false) }} disabled={assistantSaving}>{t('取消')}</Button>
             <Button
               variant="primary"
               type="submit"
               form={ASSISTANT_FORM_ID}
               disabled={assistantSaving}
             >
-              {assistantSaving ? '保存中…' : '保存助手'}
+              {assistantSaving ? t('保存中…') : t('保存助手')}
             </Button>
           </>
         )}
@@ -123,23 +124,23 @@ export function AssistantPanel({
       <AnimatedModal
         open={editingAssistant !== undefined}
         onClose={() => { setEditingAssistant(undefined) }}
-        title="编辑助手"
-        closeLabel="关闭"
-        description="更新助手模板只影响之后启动的团队成员，不修改已有成员快照。"
+        title={t('编辑助手')}
+        closeLabel={t('关闭')}
+        description={t('更新助手模板只影响之后启动的团队成员，不修改已有成员快照。')}
         className={css.assistantDialog ?? ''}
         contentClassName={css.modalScrollContent ?? ''}
         footer={editingAssistant === undefined
           ? undefined
           : (
               <>
-                <Button variant="outline" onClick={() => { setEditingAssistant(undefined) }} disabled={assistantSaving}>取消</Button>
+                <Button variant="outline" onClick={() => { setEditingAssistant(undefined) }} disabled={assistantSaving}>{t('取消')}</Button>
                 <Button
                   variant="primary"
                   type="submit"
                   form={ASSISTANT_EDIT_FORM_ID}
                   disabled={assistantSaving}
                 >
-                  {assistantSaving ? '保存中…' : '保存修改'}
+                  {assistantSaving ? t('保存中…') : t('保存修改')}
                 </Button>
               </>
             )}
@@ -234,7 +235,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
       else void load()
       setError(undefined)
     }, () => {
-      setError('实时连接已断开，正在等待重连')
+      setError(t('实时连接已断开，正在等待重连'))
     }, () => {
       setError(undefined)
       if (drafting.current) void loadHistory()
@@ -273,6 +274,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
           provider: selectedProvider,
           model: selectedModel,
           content: message,
+          locale: getLocale(),
         })
         setConversation(next)
         setDraft(undefined)
@@ -387,14 +389,14 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
   const running = conversation?.status === 'running'
   const pendingInteractions = conversation?.pendingInteractions ?? []
   const runtimeLabel = pendingInteractions.some(interaction => interaction.kind === 'approval')
-    ? '等待审批'
+    ? t('等待审批')
     : pendingInteractions.length > 0
-      ? '等待回答'
+      ? t('等待回答')
       : loading
-        ? '正在启动…'
+        ? t('正在启动…')
         : running
-          ? '正在思考'
-          : '可以对话'
+          ? t('正在思考')
+          : t('可以对话')
   const providers = catalog?.providers ?? []
   const modelSelection = JSON.stringify([selectedProvider, selectedModel])
   const appliedConfiguration = conversation?.configuration ?? draft?.configuration
@@ -413,7 +415,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
           onClick={() => { void createDraft() }}
         >
           <IconPlusOutlineRegular size={14} />
-          <span>新对话</span>
+          <span>{t('新对话')}</span>
         </button>
         <div className={css.assistantBuilderHistoryList}>
           {history.map(item => (
@@ -430,11 +432,11 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
                   <em>{assistantBuilderStateLabel(item.state)}</em>
                 </span>
               </button>
-              <Tooltip label="归档会话" side="right" delayMs={400}>
+              <Tooltip label={t('归档会话')} side="right" delayMs={400}>
                 <button
                   type="button"
                   className={css.assistantBuilderHistoryArchive}
-                  aria-label={`归档会话 ${item.title}`}
+                  aria-label={t('Archive conversation {title}', { title: item.title })}
                   disabled={loading || archivingSessionId !== undefined || (running && item.sessionId === conversation?.sessionId)}
                   onClick={() => {
                     setArchiveError(undefined)
@@ -446,7 +448,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
               </Tooltip>
             </div>
           ))}
-          {!loading && history.length === 0 && <span className={css.assistantBuilderHistoryEmpty}>暂无历史对话</span>}
+          {!loading && history.length === 0 && <span className={css.assistantBuilderHistoryEmpty}>{t('暂无历史对话')}</span>}
         </div>
       </aside>
       <div className={css.assistantBuilderMain}>
@@ -465,7 +467,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
               setModelSelectionDirty(true)
             }}
             className={css.assistantBuilderModelSelect}
-            aria-label="小助手模型目录"
+            aria-label={t('小助手模型目录')}
             disabled={loading || running || applyingModel}
           >
             {providers.map(provider => (
@@ -487,7 +489,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
             disabled={!modelChanged || !selectedProvider || !selectedModel || loading || running || applyingModel}
             onClick={() => { void applyModel() }}
           >
-            {applyingModel ? '切换中…' : '应用模型'}
+            {applyingModel ? t('切换中…') : t('应用模型')}
           </Button>
         </div>
         </div>
@@ -496,7 +498,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
           <article className={`${conversationCss.messageNode} ${conversationCss.assistantMessage}`}>
             <div className={conversationCss.messageText}>
               <MarkdownText
-                text="你好，我是团队 Agent 小助手。告诉我你想创建什么样的助手，以及它主要负责什么；缺少的配置我会逐项询问你。"
+                text={t('你好，我是团队 Agent 小助手。告诉我你想创建什么样的助手，以及它主要负责什么；缺少的配置我会逐项询问你。')}
                 labels={MARKDOWN_LABELS}
               />
             </div>
@@ -537,26 +539,26 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
             event.preventDefault()
             void send()
           }}
-          placeholder={running ? '小助手正在回复…' : '例如：我需要一个负责 React 前端开发和代码审查的助手'}
+          placeholder={running ? t('小助手正在回复…') : t('例如：我需要一个负责 React 前端开发和代码审查的助手')}
           disabled={loading || running}
           rows={3}
         />
         <div className={conversationCss.composerFooter}>
-          <span className={css.muted}>Enter 发送 · Shift+Enter 换行</span>
+          <span className={css.muted}>{t('Enter 发送 · Shift+Enter 换行')}</span>
           <div className={conversationCss.composerActions}>
             {running && (
-              <Tooltip label="停止生成" side="top" delayMs={400}>
-                <button type="button" className={conversationCss.composerIconButton} onClick={() => { void stop() }} aria-label="停止生成">
+              <Tooltip label={t('停止生成')} side="top" delayMs={400}>
+                <button type="button" className={conversationCss.composerIconButton} onClick={() => { void stop() }} aria-label={t('停止生成')}>
                   <IconStopFillRegular size={16} />
                 </button>
               </Tooltip>
             )}
-            <Tooltip label={sending ? '发送中…' : '发送消息'} side="top" delayMs={400}>
+            <Tooltip label={sending ? t('发送中…') : t('发送消息')} side="top" delayMs={400}>
               <button
                 type="submit"
                 className={conversationCss.composerIconButton}
                 disabled={loading || running || sending || !selectedProvider || !selectedModel || content.trim().length === 0}
-                aria-label={sending ? '发送中' : '发送消息'}
+                aria-label={sending ? t('发送中') : t('发送消息')}
               >
                 <IconSendOutlineRegular size={16} />
               </button>
@@ -575,9 +577,9 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
             setArchiveError(undefined)
           }
         }}
-        title="归档会话"
-        closeLabel="关闭"
-        description="归档后，该会话将不再显示在团队 Agent 小助手的历史记录中。"
+        title={t('归档会话')}
+        closeLabel={t('关闭')}
+        description={t('归档后，该会话将不再显示在团队 Agent 小助手的历史记录中。')}
         className={css.assistantBuilderArchiveDialog ?? ''}
         footer={(
           <>
@@ -588,15 +590,13 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
                 setArchiveCandidate(undefined)
                 setArchiveError(undefined)
               }}
-            >
-              取消
-            </Button>
+            >{t('取消')}</Button>
             <Button
               variant="primary"
               disabled={archiveCandidate === undefined || archivingSessionId !== undefined}
               onClick={() => { void archiveConversation() }}
             >
-              {archivingSessionId !== undefined ? '归档中…' : '确认归档'}
+              {archivingSessionId !== undefined ? t('归档中…') : t('确认归档')}
             </Button>
           </>
         )}
@@ -608,7 +608,7 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
             </div>
             <div>
               <strong>{archiveCandidate.title}</strong>
-              <p>会话内容不会被删除，底层 Session 日志仍由 Harness 保留。</p>
+              <p>{t('会话内容不会被删除，底层 Session 日志仍由 Harness 保留。')}</p>
             </div>
             {archiveError && <div role="alert" className={css.inlineError}>{archiveError}</div>}
           </div>
@@ -619,9 +619,9 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
 }
 
 function assistantBuilderStateLabel(state: AssistantBuilderConversationSummary['state']): string {
-  if (state === 'completed') return '已创建'
-  if (state === 'in_progress') return '配置中'
-  return '新对话'
+  if (state === 'completed') return t('已创建')
+  if (state === 'in_progress') return t('配置中')
+  return t('新对话')
 }
 
 function formatConversationTime(value: string): string {
@@ -679,7 +679,7 @@ function AssistantCard({
           className={css.assistantCardContent}
           role="button"
           tabIndex={busy ? -1 : 0}
-          aria-label={`编辑助手 ${assistant.name}`}
+          aria-label={t('Edit assistant {name}', { name: assistant.name })}
           onClick={() => { if (!busy) onEdit() }}
           onKeyDown={event => {
             if (busy || (event.key !== 'Enter' && event.key !== ' ')) return
@@ -690,19 +690,23 @@ function AssistantCard({
           <strong>{assistant.name}</strong>
           <span className={css.muted}>{assistant.provider} / {assistant.model}</span>
           <span className={css.muted}>
-            Preset: {assistant.agentPresetId} · 权限: {PERMISSION_LABELS[assistant.permissionPresetId] ?? assistant.permissionPresetId} · 思考模式：{assistant.reasoningEffort ?? '模型默认'}
+            {t('Preset: {preset} · permission: {permission} · thinking: {thinking}', {
+              preset: assistant.agentPresetId,
+              permission: permissionLabel(assistant.permissionPresetId),
+              thinking: assistant.reasoningEffort ?? t('模型默认'),
+            })}
           </span>
           <span className={css.muted}>
-            Skills: {assistant.skillAllowlist.length > 0 ? assistant.skillAllowlist.join('、') : '未选择'}
+            Skills: {assistant.skillAllowlist.length > 0 ? assistant.skillAllowlist.join('、') : t('未选择')}
           </span>
           <span className={css.muted}>
-            MCP: {assistant.mcpServers.length > 0 ? assistant.mcpServers.join('、') : '未选择'}
+            MCP: {assistant.mcpServers.length > 0 ? assistant.mcpServers.join('、') : t('未选择')}
           </span>
           {assistant.description && <p className={css.description}>{assistant.description}</p>}
         </div>
         <div className={css.actions}>
-          <button type="button" className={css.secondaryButton} disabled={busy} onClick={onEdit}>编辑</button>
-          <button type="button" className={css.secondaryButton} disabled={busy} onClick={() => { void clone() }}>复制</button>
+          <button type="button" className={css.secondaryButton} disabled={busy} onClick={onEdit}>{t('编辑')}</button>
+          <button type="button" className={css.secondaryButton} disabled={busy} onClick={() => { void clone() }}>{t('复制')}</button>
           <button
             type="button"
             className={css.dangerButton}
@@ -711,9 +715,7 @@ function AssistantCard({
               setError(undefined)
               setDeleteOpen(true)
             }}
-          >
-            删除
-          </button>
+          >{t('删除')}</button>
         </div>
         {error && !deleteOpen && <div role="alert" className={css.inlineError}>{error}</div>}
       </article>
@@ -724,9 +726,9 @@ function AssistantCard({
           setDeleteOpen(false)
           setError(undefined)
         }}
-        title="删除助手模板"
-        closeLabel="关闭"
-        description="此操作无法撤销。"
+        title={t('删除助手模板')}
+        closeLabel={t('关闭')}
+        description={t('此操作无法撤销。')}
         className={css.assistantDeleteDialog ?? ''}
         footer={(
           <>
@@ -737,16 +739,14 @@ function AssistantCard({
                 setDeleteOpen(false)
                 setError(undefined)
               }}
-            >
-              取消
-            </Button>
+            >{t('取消')}</Button>
             <button
               type="button"
               className={`${css.dangerButton} ${css.confirmDangerButton}`}
               disabled={busy}
               onClick={() => { void remove() }}
             >
-              {busy ? '删除中…' : '确认删除'}
+              {busy ? t('删除中…') : t('确认删除')}
             </button>
           </>
         )}
@@ -757,7 +757,7 @@ function AssistantCard({
           </div>
           <div>
             <strong>{assistant.name}</strong>
-            <p>删除后不会影响团队或 Workspace。若模板仍被团队成员引用，系统会拒绝删除。</p>
+            <p>{t('删除后不会影响团队或 Workspace。若模板仍被团队成员引用，系统会拒绝删除。')}</p>
           </div>
           {error && <div role="alert" className={css.inlineError}>{error}</div>}
         </div>
@@ -912,17 +912,17 @@ function AssistantForm({
   return (
     <form id={formId} onSubmit={(event) => { void submit(event) }} className={`${css.form} ${css.assistantForm}`}>
       <div className={css.formGrid}>
-        <Field label="名称"><input required value={name} onChange={event => { setName(event.target.value) }} className={css.input} /></Field>
-        <Field label="说明"><input value={description} onChange={event => { setDescription(event.target.value) }} className={css.input} /></Field>
+        <Field label={t('名称')}><input required value={name} onChange={event => { setName(event.target.value) }} className={css.input} /></Field>
+        <Field label={t('说明')}><input value={description} onChange={event => { setDescription(event.target.value) }} className={css.input} /></Field>
         <Field label="Provider">
           <select required value={provider} onChange={event => { setProvider(event.target.value) }} className={css.input}>
-            <option value="">请选择</option>
+            <option value="">{t('请选择')}</option>
             {providers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </Field>
-        <Field label={`模型（${models.length} 个可选）`}>
+        <Field label={t('Model ({count} available)', { count: models.length })}>
           <select required value={modelChoice} onChange={event => { setModelChoice(event.target.value) }} className={css.input}>
-            <option value="" disabled>请选择</option>
+            <option value="" disabled>{t('请选择')}</option>
             {models.map(item => (
               <option key={item.id} value={item.id}>
                 {item.name === item.id ? item.id : `${item.name}（${item.id}）`}
@@ -931,7 +931,7 @@ function AssistantForm({
           </select>
         </Field>
         {modelCapabilities.value?.reasoning !== undefined && modelCapabilities.value.reasoning.efforts.length > 0 && (
-          <Field label="思考模式">
+          <Field label={t('思考模式')}>
             <select
               value={reasoningEffort}
               onChange={event => { setReasoningEffort(event.target.value) }}
@@ -945,7 +945,7 @@ function AssistantForm({
                 </option>
               ))}
             </select>
-            <span id={`${formId}-reasoning-hint`} className={css.hint}>由当前 Provider 和模型决定可用档位。</span>
+            <span id={`${formId}-reasoning-hint`} className={css.hint}>{t('由当前 Provider 和模型决定可用档位。')}</span>
           </Field>
         )}
         {modelCapabilities.error && <span className={conversationCss.composerError}>{modelCapabilities.error}</span>}
@@ -954,34 +954,34 @@ function AssistantForm({
             {presets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </Field>
-        <Field label="权限预设">
+        <Field label={t('权限预设')}>
           <select required value={permissionPresetId} onChange={event => { setPermissionPresetId(event.target.value) }} className={css.input}>
             {permissions.map(item => (
               <option key={item.value} value={item.value}>
-                {PERMISSION_LABELS[item.value] ?? item.name}
+                {permissionLabel(item.value, item.name)}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="助手规则（可选）" className={css.fullWidth ?? ''}>
+        <Field label={t('助手规则（可选）')} className={css.fullWidth ?? ''}>
           <textarea
             value={instructions}
             onChange={event => { setInstructions(event.target.value) }}
             rows={4}
-            placeholder="例如：你负责前端实现；遵循现有代码风格；修改前先阅读相关文件；完成后向 Leader 汇报测试结果。"
+            placeholder={t('例如：你负责前端实现；遵循现有代码风格；修改前先阅读相关文件；完成后向 Leader 汇报测试结果。')}
             className={css.input}
           />
-          <span className={css.hint}>随助手模板保存，在成员启动时加入系统提示词；这里不填写具体任务。</span>
+          <span className={css.hint}>{t('随助手模板保存，在成员启动时加入系统提示词；这里不填写具体任务。')}</span>
         </Field>
         <Field
-          label={`可用 Skills（已选择 ${selectedSkills.length} 个）`}
+          label={t('Skills ({count} selected)', { count: selectedSkills.length })}
           className={css.fullWidth ?? ''}
         >
-          <div className={css.skillPicker} role="group" aria-label="选择助手可使用的 Skills">
-            {skillsLoading && <span className={css.hint}>正在读取该 Preset 的 Skills…</span>}
+          <div className={css.skillPicker} role="group" aria-label={t('选择助手可使用的 Skills')}>
+            {skillsLoading && <span className={css.hint}>{t('正在读取该 Preset 的 Skills…')}</span>}
             {!skillsLoading && skillsError && <span className={conversationCss.composerError}>{skillsError}</span>}
             {!skillsLoading && !skillsError && availableSkills.length === 0 && (
-              <span className={css.hint}>该 Agent Preset 没有可用的 Skill。</span>
+              <span className={css.hint}>{t('该 Agent Preset 没有可用的 Skill。')}</span>
             )}
             {!skillsLoading && availableSkills.map(skill => (
               <label key={skill.name} className={css.skillOption}>
@@ -995,23 +995,23 @@ function AssistantForm({
                   }}
                 />
                 <span className={css.skillOptionText}>
-                  <strong>{skill.name}{!skill.modelInvocable && skill.userInvocable ? ' · 仅斜杠调用' : ''}</strong>
+                  <strong>{skill.name}{!skill.modelInvocable && skill.userInvocable ? t(' · 仅斜杠调用') : ''}</strong>
                   <small>{skill.description}</small>
                 </span>
               </label>
             ))}
           </div>
-          <span className={css.hint}>只选择这个助手执行任务时可能需要的 Skills；运行时会按任务需要加载具体 Skill 指令。</span>
+          <span className={css.hint}>{t('只选择这个助手执行任务时可能需要的 Skills；运行时会按任务需要加载具体 Skill 指令。')}</span>
         </Field>
         <Field
-          label={`可用 MCP（已选择 ${selectedMcpServers.length} 个）`}
+          label={t('MCP servers ({count} selected)', { count: selectedMcpServers.length })}
           className={css.fullWidth ?? ''}
         >
-          <div className={css.skillPicker} role="group" aria-label="选择助手可使用的 MCP Server">
-            {mcpLoading && <span className={css.hint}>正在读取该 Preset 的 MCP Server…</span>}
+          <div className={css.skillPicker} role="group" aria-label={t('选择助手可使用的 MCP Server')}>
+            {mcpLoading && <span className={css.hint}>{t('正在读取该 Preset 的 MCP Server…')}</span>}
             {!mcpLoading && mcpError && <span className={conversationCss.composerError}>{mcpError}</span>}
             {!mcpLoading && !mcpError && availableMcpServers.length === 0 && (
-              <span className={css.hint}>当前 Harness 未为该 Agent Preset 配置 MCP Server。</span>
+              <span className={css.hint}>{t('当前 Harness 未为该 Agent Preset 配置 MCP Server。')}</span>
             )}
             {!mcpLoading && availableMcpServers.map(server => (
               <label key={server.name} className={css.skillOption}>
@@ -1026,12 +1026,12 @@ function AssistantForm({
                 />
                 <span className={css.skillOptionText}>
                   <strong>{server.name}</strong>
-                  <small>{server.tools.length} 个工具</small>
+                  <small>{t('{count} tools', { count: server.tools.length })}</small>
                 </span>
               </label>
             ))}
           </div>
-          <span className={css.hint}>MCP 连接和密钥由 Harness Profile/Preset 统一管理；运行时只向助手开放已选 Server 的工具。</span>
+          <span className={css.hint}>{t('MCP 连接和密钥由 Harness Profile/Preset 统一管理；运行时只向助手开放已选 Server 的工具。')}</span>
         </Field>
       </div>
       {error && <div role="alert" className={css.inlineError}>{error}</div>}

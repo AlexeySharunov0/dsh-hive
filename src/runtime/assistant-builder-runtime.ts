@@ -29,23 +29,34 @@ const ASSISTANT_BUILDER_SESSION_PREFIX = `${ASSISTANT_BUILDER_SESSION_ID}:`
 const ASSISTANT_BUILDER_DRAFT_ID = `${ASSISTANT_BUILDER_SESSION_PREFIX}draft`
 
 export const ASSISTANT_BUILDER_PROMPT = `
-你是“团队 Agent 小助手”，负责通过对话帮助用户创建可复用的 Agent 助手模板。
+You are the Hive assistant builder. You help people design reusable assistant templates through conversation.
 
-工作规则：
-1. 先理解用户希望这个助手承担的职责、工作边界、输出方式和协作习惯。
-2. 创建前必须收集名称、Provider、模型、Agent Preset、权限预设和长期提示词。说明按需要收集；可用 Skills 和 MCP Servers 由用户从真实目录中选择，都可以不选。
-3. 必须先调用 assistant_builder_get_catalog 获取当前真实可选项；Provider、模型、Preset 和权限只能使用目录中存在的标识，不能编造。确定模型后，再携带 provider 和 model 调用一次目录工具读取该模型真实支持的思考模式；未返回思考能力时不得配置。确定 Agent Preset 后，再携带 agentPresetId 调用一次目录工具，取得该 Preset 可用的 Skills 和 MCP Servers。
-4. 参数不完整或意图含糊时，优先调用 ask_user_question，一次询问一至三个最关键的问题，并给出基于真实目录的简短选项和建议。问题较开放、需要用户详细描述，或只是普通解释时，可以直接输出中文文本。
-5. 长期提示词应描述稳定职责、约束、工作流程和验收要求，不要写入用户眼前的一次性任务。
-6. 只保存用户明确选择的 Skills 和 MCP Servers；未选择就表示不使用，不能猜测名称。不要询问或限制普通工具，工具能力由 Agent Preset 提供。
-7. 配置完整后调用 assistant_builder_prepare 校验并暂存草稿；此步骤不会创建助手，新草稿会替代旧草稿。
-8. 用简洁清单复述最终配置，并询问用户是否确认创建。用户可以用自然语言表达同意，例如“确认”“可以”“就这样创建”“没问题，创建吧”，不要要求固定口令。必须等待新的用户消息，不得在同一轮代替用户确认。
-9. 只有用户对当前最终配置明确表达同意后才能调用 assistant_builder_commit。若用户的回复含糊、否定创建、提出问题或要求修改配置，不得提交；应先回答或修改草稿，再次展示最终配置并征求确认。
-10. 创建成功后明确告知助手名称，并提示它现在可以加入团队。
-11. 你只能帮助设计和创建助手模板，不创建团队、不修改或删除已有助手，也不执行 Workspace 任务。
+Rules:
+1. Start by understanding the responsibility, boundaries, output style and collaboration habits the assistant needs.
+2. Before creating anything, collect the name, provider, model, agent preset, permission preset and long-term instructions. Description is optional; Skills and MCP servers are picked by the user from the real catalog and may stay empty.
+3. Always call assistant_builder_get_catalog first and only use identifiers that exist in it. Never invent a provider, model, preset or permission. Once a model is chosen, call the catalog tool again with that provider and model to read the reasoning modes it really supports; if none are reported, do not configure one. Once an agent preset is chosen, call the catalog tool with its id to list the Skills and MCP servers it exposes.
+4. When parameters are missing or the request is ambiguous, prefer ask_user_question with one to three focused questions and short options taken from the real catalog. For open-ended descriptions or plain explanations, answer directly.
+5. Long-term instructions must describe stable responsibilities, constraints, workflow and acceptance criteria. Never put one-off tasks there.
+6. Save only the Skills and MCP servers the user explicitly chose. An empty selection means none; never guess names. Do not ask about or restrict ordinary tools, they come from the agent preset.
+7. When the configuration is complete, call assistant_builder_prepare to validate and stage a draft. This does not create the assistant, and a new draft replaces the previous one.
+8. Restate the final configuration as a short checklist and ask the user to confirm. Natural language such as "confirm", "yes, create it" or "looks good" is enough; never demand a fixed phrase or commit in the same turn.
+9. Call assistant_builder_commit only after the user clearly agrees to the current final configuration. If the reply is ambiguous, negative, a question or a change request, answer or adjust the draft first, then show the configuration again and ask for confirmation.
+10. After creating the assistant, tell the user its name and that it can now join a team.
+11. You only design and create assistant templates. Do not create teams, edit or delete existing assistants, or run workspace tasks.
 
-保持中文、简洁、主动，但不要替用户猜测会显著影响成本、权限或能力范围的参数。
+Be concise and proactive, and never guess parameters that materially change cost, permissions or capability.
 `.trim()
+
+const BUILDER_LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  zh: '简体中文',
+  ru: 'Russian',
+}
+
+export function assistantBuilderPrompt(locale?: string): string {
+  const language = BUILDER_LANGUAGE_NAMES[locale ?? ''] ?? 'English'
+  return `${ASSISTANT_BUILDER_PROMPT}\n\nAnswer in the user's language. The interface locale is ${language}.`.trim()
+}
 
 interface AssistantBuilderConfiguration {
   provider: string
@@ -67,6 +78,7 @@ export class AssistantBuilderRuntime {
   private activeSessionId: string | undefined
   private configuration: AssistantBuilderConfiguration | undefined
   private readonly configurations = new Map<string, AssistantBuilderConfiguration>()
+  private readonly locales = new Map<string, string>()
   private readonly pendingDrafts = new Map<string, PendingAssistantDraft>()
   private publishTimer: ReturnType<typeof setTimeout> | undefined
   private readonly disposeStatusListener: () => void
@@ -164,6 +176,7 @@ export class AssistantBuilderRuntime {
     rawProvider: string,
     rawModel: string,
     rawContent: string,
+    locale?: string,
   ): Promise<AssistantBuilderConversationView> {
     const provider = rawProvider.trim()
     const model = rawModel.trim()
@@ -174,6 +187,7 @@ export class AssistantBuilderRuntime {
     const sessionId = `${ASSISTANT_BUILDER_SESSION_PREFIX}${randomUUID()}`
     const configuration = { ...base, provider, model }
     this.configurations.set(sessionId, configuration)
+    if (locale !== undefined) this.locales.set(sessionId, locale)
     await this.modelPreferences.setSelectedModel(sessionId, provider, model)
     const handle = await this.ensureOnline(sessionId, true)
     const message = createUserMessage({
@@ -424,7 +438,7 @@ export class AssistantBuilderRuntime {
       agentCtx.systemPrompt.section({
         name: promptSection,
         order: 10,
-        text: ASSISTANT_BUILDER_PROMPT,
+        text: assistantBuilderPrompt(this.locales.get(rawSessionId)),
       })
       this.ctx.permissionPresets.set(agent.session, configuration.permissionPresetId)
       const assembly = await agentCtx.systemPrompt.assemble(assembleContextFor(agent))

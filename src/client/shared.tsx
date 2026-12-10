@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Modal, type MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives'
 import css from './Hive.module.css'
+import { t } from './i18n/index.js'
 
 const DIALOG_EXIT_MS = 140
 
@@ -12,8 +13,8 @@ const DIALOG_EXIT_MS = 140
  * streaming render cache when the label object identity changes.
  */
 export const MARKDOWN_LABELS: MarkdownLabels = {
-  code: { copyLabel: '复制', copiedLabel: '已复制' },
-  footnotes: '脚注',
+  code: { copyLabel: t('复制'), copiedLabel: t('已复制') },
+  footnotes: t('脚注'),
 }
 
 export function AnimatedModal(props: ComponentProps<typeof Modal>): JSX.Element | null {
