@@ -65,7 +65,9 @@ export function registerWebTransport(
     kind: 'exact',
     path: HIVE_EVENTS_PATH,
     handler: (request, response) => {
-      handleEvents(request, response, clients)
+      handleEvents(request, response, clients, () => {
+        service.setSseClientCount(clients.size)
+      })
     },
   })
   const disposeUpload = ctx.webServer.register({
@@ -178,6 +180,7 @@ function handleEvents(
   request: IncomingMessage,
   response: ServerResponse,
   clients: Set<ServerResponse>,
+  clientsChanged: (clients: Set<ServerResponse>) => void,
 ): void {
   if (request.method !== 'GET') {
     writeJson(response, 405, failure('unknown', 'METHOD_NOT_ALLOWED', 'Only GET is supported'))
@@ -195,7 +198,11 @@ function handleEvents(
   })
   response.write('retry: 2000\n\n')
   clients.add(response)
-  const close = () => { clients.delete(response) }
+  clientsChanged(clients)
+  const close = () => {
+    clients.delete(response)
+    clientsChanged(clients)
+  }
   request.once('close', close)
   response.once('close', close)
 }
@@ -434,6 +441,88 @@ async function dispatch(service: HiveService, request: HiveRequest): Promise<unk
     }
     case 'workspace.pick': {
       return service.pickWorkspaceDirectory()
+    }
+    case 'team.task.create': {
+      const payload = z.object({
+        teamId: z.string().min(1),
+        title: z.string().trim().min(1).max(500),
+        description: z.string().max(32_000).optional(),
+        ownerSlotId: z.string().min(1).optional(),
+        fileScopes: z.array(z.string().max(4_096)).max(64).optional(),
+        dependencyIds: z.array(z.string().min(1)).max(64).optional(),
+        requiresApproval: z.boolean().optional(),
+      }).strict().parse(request.payload)
+      return service.createUserTask(payload.teamId, {
+        title: payload.title,
+        ...(payload.description === undefined ? {} : { description: payload.description }),
+        ...(payload.ownerSlotId === undefined ? {} : { ownerSlotId: payload.ownerSlotId }),
+        ...(payload.fileScopes === undefined ? {} : { fileScopes: payload.fileScopes }),
+        ...(payload.dependencyIds === undefined ? {} : { dependencyIds: payload.dependencyIds }),
+        ...(payload.requiresApproval === undefined ? {} : { requiresApproval: payload.requiresApproval }),
+      })
+    }
+    case 'team.task.decide': {
+      const payload = z.object({
+        teamId: z.string().min(1),
+        taskId: z.string().min(1),
+        decision: z.enum(['approve', 'reject']),
+      }).strict().parse(request.payload)
+      return service.decideTaskApproval(payload.teamId, payload.taskId, payload.decision)
+    }
+    case 'team.workspace.read': {
+      const payload = z.object({
+        teamId: z.string().min(1),
+        path: z.string().min(1).max(4_096),
+      }).strict().parse(request.payload)
+      return service.readWorkspaceFile(payload.teamId, payload.path)
+    }
+    case 'team.memory.set': {
+      const payload = z.object({
+        teamId: z.string().min(1),
+        content: z.string().max(64_000),
+        enabled: z.boolean().optional(),
+      }).strict().parse(request.payload)
+      await service.setMemory(payload.teamId, payload.content, payload.enabled)
+      return service.getWorkbench(payload.teamId)
+    }
+    case 'team.templates': return service.templates()
+    case 'team.createFromTemplate': {
+      const payload = z.object({
+        templateId: z.string().trim().min(1).max(100),
+        name: z.string().trim().min(1).max(500),
+        workspaceId: z.string().trim().min(1).max(500),
+        provider: z.string().trim().min(1).max(200),
+        model: z.string().trim().min(1).max(500),
+      }).strict().parse(request.payload)
+      return service.createTeamFromTemplate(payload)
+    }
+    case 'team.export': {
+      const payload = z.object({ teamId: z.string().min(1) }).strict().parse(request.payload)
+      return service.exportTeam(payload.teamId)
+    }
+    case 'team.import': {
+      const payload = z.object({
+        name: z.string().trim().min(1).max(500),
+        workspaceId: z.string().trim().min(1).max(500),
+        data: z.unknown(),
+      }).strict().parse(request.payload)
+      return service.importTeam(payload.name, payload.workspaceId, payload.data as never)
+    }
+    case 'team.forceDetach': {
+      const payload = z.object({ teamId: z.string().min(1) }).strict().parse(request.payload)
+      return service.forceDetach(payload.teamId)
+    }
+    case 'team.forceDelete': {
+      const payload = z.object({
+        teamId: z.string().min(1),
+        confirmation: z.string(),
+      }).strict().parse(request.payload)
+      await service.forceDelete(payload.teamId, payload.confirmation)
+      return null
+    }
+    case 'system.health': {
+      const payload = z.object({ teamId: z.string().min(1).optional() }).strict().parse(request.payload ?? {})
+      return service.health()
     }
     case 'team.dissolve': {
       const payload = z.object({ teamId: z.string().min(1), confirmation: z.string() }).strict().parse(request.payload)

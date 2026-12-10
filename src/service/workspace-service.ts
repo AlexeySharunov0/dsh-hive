@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises'
 import type { Dirent } from 'node:fs'
 import { basename, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -8,12 +8,18 @@ import type { TeamAggregate } from '../domain/types.js'
 import type { HiveStore } from '../storage/store.js'
 import type {
   WorkspaceEntryView,
+  WorkspaceFileView,
   WorkspaceGitDiffView,
   WorkspaceGitStatusView,
   WorkspaceUploadView,
 } from '../transport/contracts.js'
 import { renderWorkspaceGitDiff } from './workspace-diff-renderer.js'
 import { readWorkspaceGitDiff, readWorkspaceGitStatus, WorkspaceTracker } from './workspace-tracker.js'
+
+const MEMORY_DIRECTORY = '.dsh-hive'
+const MEMORY_FILE = 'memory.md'
+const MEMORY_LIMIT_BYTES = 16 * 1024
+const PREVIEW_LIMIT_BYTES = 256 * 1024
 
 export class WorkspaceService {
   private readonly tracker: WorkspaceTracker
@@ -170,6 +176,75 @@ export class WorkspaceService {
     }
   }
 
+  async readFile(teamId: string, rawPath: string): Promise<WorkspaceFileView> {
+    const team = await this.requireWorkspace(teamId)
+    const root = await realpath(team.workspacePath)
+    const target = await this.resolveInsideWorkspace(root, rawPath)
+    let info
+    try {
+      info = await stat(target)
+    } catch {
+      return { path: rawPath, kind: 'missing', bytes: 0, truncated: false, content: '' }
+    }
+    if (!info.isFile()) {
+      throw new HiveError('INVALID_REQUEST', 'Only regular files can be previewed')
+    }
+    const data = await readFile(target)
+    const binary = data.subarray(0, 8_000).includes(0)
+    if (binary) return { path: rawPath, kind: 'binary', bytes: data.byteLength, truncated: false, content: '' }
+    const truncated = data.byteLength > PREVIEW_LIMIT_BYTES
+    const slice = truncated ? data.subarray(0, PREVIEW_LIMIT_BYTES) : data
+    return {
+      path: rawPath,
+      kind: 'text',
+      bytes: data.byteLength,
+      truncated,
+      content: slice.toString('utf8'),
+    }
+  }
+
+  async readMemory(teamId: string): Promise<{ enabled: boolean; content: string; bytes: number; updatedAt?: string }> {
+    const team = await this.requireWorkspace(teamId)
+    const root = await realpath(team.workspacePath)
+    const file = resolve(root, MEMORY_DIRECTORY, MEMORY_FILE)
+    try {
+      const data = await readFile(file)
+      const info = await stat(file)
+      return {
+        enabled: team.memoryEnabled !== false,
+        content: data.toString('utf8'),
+        bytes: data.byteLength,
+        updatedAt: info.mtime.toISOString(),
+      }
+    } catch {
+      return { enabled: team.memoryEnabled !== false, content: '', bytes: 0 }
+    }
+  }
+
+  async writeMemory(teamId: string, content: string): Promise<{ enabled: boolean; content: string; bytes: number; updatedAt: string }> {
+    const team = await this.requireWorkspace(teamId)
+    const bytes = Buffer.byteLength(content, 'utf8')
+    if (bytes > MEMORY_LIMIT_BYTES) {
+      throw new HiveError('MEMORY_TOO_LARGE', `Team memory exceeds ${MEMORY_LIMIT_BYTES} bytes`, { limitBytes: MEMORY_LIMIT_BYTES })
+    }
+    const root = await realpath(team.workspacePath)
+    const directory = resolve(root, MEMORY_DIRECTORY)
+    await mkdir(directory, { recursive: true })
+    const file = resolve(directory, MEMORY_FILE)
+    await writeFile(file, content, 'utf8')
+    const info = await stat(file)
+    return {
+      enabled: team.memoryEnabled !== false,
+      content,
+      bytes,
+      updatedAt: info.mtime.toISOString(),
+    }
+  }
+
+  watcherCount(): number {
+    return this.tracker.count()
+  }
+
   async upload(teamId: string, rawName: string, data: Uint8Array): Promise<WorkspaceUploadView> {
     const team = await this.requireWorkspace(teamId)
     const root = await realpath(team.workspacePath)
@@ -206,6 +281,18 @@ export class WorkspaceService {
       }
     }
     throw new HiveError('INVALID_REQUEST', `Unable to allocate a unique upload name for '${name}'`)
+  }
+
+  private async resolveInsideWorkspace(root: string, rawPath: string): Promise<string> {
+    if (rawPath.length === 0 || isAbsolute(rawPath)) {
+      throw new HiveError('INVALID_REQUEST', 'Workspace path must be relative')
+    }
+    const requested = resolve(root, rawPath)
+    const target = await realpath(requested).catch(() => requested)
+    if (target !== root && !target.startsWith(`${root}${sep}`)) {
+      throw new HiveError('INVALID_REQUEST', 'Workspace path escapes the team Workspace')
+    }
+    return requested
   }
 
   private async requireWorkspace(teamId: string): Promise<TeamAggregate> {

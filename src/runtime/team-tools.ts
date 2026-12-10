@@ -14,6 +14,8 @@ interface TeamToolHandlers {
     description?: string
     ownerSlotId?: string
     fileScopes?: string[]
+    dependencyIds?: string[]
+    requiresApproval?: boolean
   }) => Promise<{ taskId: string; status: string; deliveryState?: 'queued' | 'delivered' }>
   updateTask: (input: {
     taskId: string
@@ -54,6 +56,15 @@ export function registerTeamTools(
       description: { type: 'string' },
       ownerSlotId: { type: 'string', description: 'Current member slot id to assign.' },
       fileScopes: { type: 'array', items: { type: 'string' }, description: 'Workspace-relative file scopes.' },
+      dependencyIds: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Task ids that must complete before this task can start.',
+      },
+      requiresApproval: {
+        type: 'boolean',
+        description: 'Ask the user to approve the task before it is delivered to its owner.',
+      },
     },
     output: {
       schema: {
@@ -62,6 +73,8 @@ export function registerTeamTools(
           taskId: { type: 'string', required: true },
           status: { type: 'string', required: true },
           deliveryState: { type: 'string', enum: ['queued', 'delivered'] },
+          blockedBy: { type: 'array', items: { type: 'string' } },
+          awaitingApproval: { type: 'boolean' },
         },
         additionalProperties: false,
       },
@@ -96,6 +109,8 @@ export function registerTeamTools(
           taskId: { type: 'string', required: true },
           status: { type: 'string', required: true },
           deliveryState: { type: 'string', enum: ['queued', 'delivered'] },
+          blockedBy: { type: 'array', items: { type: 'string' } },
+          awaitingApproval: { type: 'boolean' },
         },
         additionalProperties: false,
       },

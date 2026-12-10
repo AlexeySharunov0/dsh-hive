@@ -56,6 +56,17 @@ export const HIVE_METHODS = [
   'team.workspace.diff',
   'workspace.pick',
   'team.dissolve',
+  'team.task.create',
+  'team.task.decide',
+  'team.workspace.read',
+  'team.memory.set',
+  'team.templates',
+  'team.createFromTemplate',
+  'team.export',
+  'team.import',
+  'team.forceDetach',
+  'team.forceDelete',
+  'system.health',
 ] as const
 
 export type HiveMethod = typeof HIVE_METHODS[number]
@@ -216,11 +227,78 @@ export interface MemberConversationView {
   }
 }
 
+export interface TeamTaskView {
+  id: string
+  title: string
+  description: string
+  status: 'pending' | 'assigned' | 'running' | 'blocked' | 'completed' | 'failed' | 'cancelled'
+  ownerSlotId?: string
+  createdBySlotId?: string
+  dependencyIds: string[]
+  blockedBy: string[]
+  fileScopes: string[]
+  requiresApproval: boolean
+  approval?: 'pending' | 'approved' | 'rejected'
+  result?: string
+  error?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TeamActivityView {
+  id: string
+  kind: string
+  summary: string
+  entityId?: string
+  createdAt: string
+}
+
+export interface MemberUsageView {
+  slotId: string
+  usedTokens: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  reasoningTokens: number
+  contextWindow?: number
+}
+
+export interface TeamUsageView {
+  members: MemberUsageView[]
+  total: {
+    usedTokens: number
+    inputTokens: number
+    outputTokens: number
+    cacheReadTokens: number
+    cacheWriteTokens: number
+  }
+}
+
+export interface WorkspaceConflictView {
+  path: string
+  slotIds: string[]
+  updatedAt: string
+}
+
+export interface TeamMemoryView {
+  enabled: boolean
+  bytes: number
+  limitBytes: number
+  content: string
+  updatedAt?: string
+}
+
 export interface TeamWorkbenchView {
   schemaVersion: 1
   teamId: string
   revision: number
   conversations: MemberConversationView[]
+  tasks: TeamTaskView[]
+  activities: TeamActivityView[]
+  usage: TeamUsageView
+  conflicts: WorkspaceConflictView[]
+  memory: TeamMemoryView
 }
 
 export interface AssistantBuilderConversationView {
@@ -291,6 +369,63 @@ export interface WorkspaceUploadView {
   name: string
   path: string
   bytes: number
+}
+
+export interface WorkspaceFileView {
+  path: string
+  kind: 'text' | 'binary' | 'missing'
+  bytes: number
+  truncated: boolean
+  content: string
+}
+
+export interface TeamTemplateView {
+  id: string
+  name: string
+  description: string
+  members: Array<{
+    role: 'leader' | 'member'
+    roleName: string
+    instructions: string
+    permissionPresetId: string
+    agentPresetId?: string
+  }>
+}
+
+export interface TeamExportView {
+  schemaVersion: 1
+  exportedAt: string
+  team: { name: string; directMemberChat: boolean }
+  assistants: Array<{
+    name: string
+    description?: string
+    instructions: string
+    provider: string
+    model: string
+    reasoningEffort?: string
+    agentPresetId: string
+    permissionPresetId: string
+    skillAllowlist: string[]
+    mcpServers: string[]
+    role: 'leader' | 'member'
+  }>
+}
+
+export interface HealthCheckView {
+  id: string
+  status: 'ok' | 'warn' | 'error'
+  detail: string
+}
+
+export interface HealthReportView {
+  pluginVersion: string
+  hostVersion?: string
+  nodeVersion: string
+  platform: string
+  checks: HealthCheckView[]
+  counts: { teams: number; members: number; messages: number; activities: number }
+  watchers: number
+  sseClients: number
 }
 
 export interface HiveRequestMap {
@@ -389,6 +524,43 @@ export interface HiveRequestMap {
     result: WorkspaceGitDiffView
   }
   'workspace.pick': { payload: undefined; result: { path: string | null } }
+  'team.task.create': {
+    payload: {
+      teamId: string
+      title: string
+      description?: string
+      ownerSlotId?: string
+      fileScopes?: string[]
+      dependencyIds?: string[]
+      requiresApproval?: boolean
+    }
+    result: TeamWorkbenchView
+  }
+  'team.task.decide': {
+    payload: { teamId: string; taskId: string; decision: 'approve' | 'reject' }
+    result: TeamWorkbenchView
+  }
+  'team.workspace.read': {
+    payload: { teamId: string; path: string }
+    result: WorkspaceFileView
+  }
+  'team.memory.set': {
+    payload: { teamId: string; content: string; enabled?: boolean }
+    result: TeamWorkbenchView
+  }
+  'team.templates': { payload: undefined; result: TeamTemplateView[] }
+  'team.createFromTemplate': {
+    payload: { templateId: string; name: string; workspaceId: string; provider: string; model: string }
+    result: TeamView
+  }
+  'team.export': { payload: { teamId: string }; result: TeamExportView }
+  'team.import': {
+    payload: { name: string; workspaceId: string; data: TeamExportView }
+    result: TeamView
+  }
+  'team.forceDetach': { payload: { teamId: string }; result: TeamView }
+  'team.forceDelete': { payload: { teamId: string; confirmation: string }; result: null }
+  'system.health': { payload: { teamId?: string }; result: HealthReportView }
   'team.dissolve': { payload: { teamId: string; confirmation: string }; result: null }
 }
 

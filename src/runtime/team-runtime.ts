@@ -38,6 +38,7 @@ import {
 } from './team-messages.js'
 import { liveSessionEvents, readPersistedSessionEvents } from './session-log.js'
 import { memberPrompt, rosterPrompt } from './team-prompts.js'
+import { buildTaskViews, findWorkspaceConflicts, buildUsage, toActivityViews } from '../service/workbench-view.js'
 import { registerTeamTools } from './team-tools.js'
 
 interface OwnedAgent {
@@ -140,11 +141,67 @@ export class TeamRuntime {
       }
       return this.projectMemberConversation(team, member, events)
     }))
+    const memory = await this.service.getMemory(team.id).catch(() => ({
+      enabled: team.memoryEnabled !== false,
+      bytes: 0,
+      limitBytes: 16 * 1024,
+      content: '',
+    }))
     return {
       schemaVersion: 1,
       teamId: team.id,
       revision: team.revision,
       conversations,
+      tasks: buildTaskViews(team),
+      activities: toActivityViews(this.service.listActivities(team.id)),
+      usage: buildUsage(conversations),
+      conflicts: findWorkspaceConflicts(conversations),
+      memory,
+    }
+  }
+
+  async createUserTask(
+    teamId: string,
+    input: {
+      title: string
+      description?: string
+      ownerSlotId?: string
+      fileScopes?: string[]
+      dependencyIds?: string[]
+      requiresApproval?: boolean
+    },
+  ): Promise<void> {
+    await this.exclusive(teamId, async () => {
+      await this.commands.createUserTask(teamId, input)
+    })
+  }
+
+  async decideTaskApproval(
+    teamId: string,
+    taskId: string,
+    decision: 'approve' | 'reject',
+  ): Promise<void> {
+    await this.exclusive(teamId, async () => {
+      await this.commands.decideApproval(teamId, taskId, decision)
+    })
+  }
+
+  /** Dispose every handle this plugin owns for the team, keeping sessions intact. */
+  async forceReleaseTeam(teamId: string): Promise<void> {
+    const team = this.service.getTeam(teamId)
+    for (const member of Object.values(team.members)) {
+      const owned = this.owned.get(member.sessionId)
+      if (owned === undefined) continue
+      try {
+        owned.handle.agent.cancel({ kind: 'disposed' }, { keepInbox: true })
+        await owned.handle.agent.whenIdle()
+        await this.ctx.sessions.flush(owned.handle.agent.session)
+        await owned.handle.dispose()
+      } catch (error) {
+        this.ctx.logger.warn(`dsh-hive: failed to release session '${member.sessionId}'`, error)
+      }
+      this.owned.delete(member.sessionId)
+      this.interactions.forget(member.sessionId)
     }
   }
 
@@ -798,7 +855,7 @@ export class TeamRuntime {
             const latestMember = latest.members[member.id]
             return latestMember === undefined
               ? 'This Hive membership is no longer active.'
-              : memberPrompt(latest, latestMember)
+              : memberPrompt(latest, latestMember, this.service.getMemorySync(team.id))
           },
         })
         agentCtx.systemPrompt.section({

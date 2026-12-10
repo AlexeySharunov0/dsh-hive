@@ -30,15 +30,23 @@ import {
 import type { HiveStore } from '../storage/store.js'
 import type { AssistantBuilderRuntime } from '../runtime/assistant-builder-runtime.js'
 import type { TeamRuntime } from '../runtime/team-runtime.js'
+import { TEAM_TEMPLATES, findTemplate } from '../domain/templates.js'
+import { PLUGIN_VERSION } from '../version.js'
 import { WorkspaceService } from './workspace-service.js'
 import type {
   AssistantBuilderConversationView,
+  HealthCheckView,
+  HealthReportView,
+  TeamExportView,
+  TeamMemoryView,
+  TeamTemplateView,
   AssistantBuilderConversationListView,
   AssistantBuilderDraftView,
   InteractionResponseInput,
   MemberConversationView,
   TeamWorkbenchView,
   WorkspaceEntryView,
+  WorkspaceFileView,
   WorkspaceGitStatusView,
   WorkspaceGitDiffView,
   WorkspaceUploadView,
@@ -105,6 +113,8 @@ export interface McpCatalogSnapshot {
   }>
 }
 
+const MEMORY_LIMIT_BYTES = 16 * 1024
+
 const PERMISSION_PRESET_LABELS: Readonly<Record<string, string>> = {
   'read-only': '只读',
   'workspace-write': '工作区可写',
@@ -118,6 +128,8 @@ export class HiveService extends Service {
   private runtime?: TeamRuntime
   private assistantBuilderRuntime?: AssistantBuilderRuntime
   private readonly workspace: WorkspaceService
+  private readonly memoryCache = new Map<string, string>()
+  private sseClients = 0
 
   constructor(
     ctx: Context,
@@ -765,6 +777,300 @@ export class HiveService extends Service {
     return this.requireRuntime().setMemberReasoningEffort(teamId, slotId, reasoningEffort)
   }
 
+  listActivities(teamId: string): TeamActivity[] {
+    requireTeam(this.store, teamId)
+    return this.store.listActivities(teamId)
+  }
+
+  readWorkspaceFile(teamId: string, path: string): Promise<WorkspaceFileView> {
+    requireTeam(this.store, teamId)
+    return this.workspace.readFile(teamId, path)
+  }
+
+  async getMemory(teamId: string): Promise<TeamMemoryView> {
+    const team = requireTeam(this.store, teamId)
+    const memory = await this.workspace.readMemory(teamId)
+    this.memoryCache.set(teamId, memory.content)
+    return {
+      enabled: team.memoryEnabled !== false,
+      bytes: memory.bytes,
+      limitBytes: MEMORY_LIMIT_BYTES,
+      content: memory.content,
+      ...(memory.updatedAt === undefined ? {} : { updatedAt: memory.updatedAt }),
+    }
+  }
+
+  /** Prompt sections are synchronous, so they read the last loaded snapshot. */
+  getMemorySync(teamId: string): string {
+    return this.memoryCache.get(teamId) ?? ''
+  }
+
+  async loadMemory(teamId: string): Promise<void> {
+    try {
+      const memory = await this.workspace.readMemory(teamId)
+      this.memoryCache.set(teamId, memory.enabled ? memory.content : '')
+    } catch (error) {
+      this.ctx.logger.warn(`dsh-hive: cannot read team memory for '${teamId}'`, error)
+    }
+  }
+
+  async setMemory(
+    teamId: string,
+    content: string,
+    enabled?: boolean,
+  ): Promise<void> {
+    const team = requireTeam(this.store, teamId)
+    assertTeamMutable(team)
+    const written = await this.workspace.writeMemory(teamId, content)
+    this.memoryCache.set(teamId, content)
+    if (enabled !== undefined && enabled !== (team.memoryEnabled !== false)) {
+      await this.updateRuntimeTeam(
+        teamId,
+        current => ({ ...current, memoryEnabled: enabled }),
+        'team.memory_toggled',
+        `Team memory ${enabled ? 'enabled' : 'disabled'}`,
+      )
+    } else {
+      this.publish('team', teamId, team.revision, 'team.memory_updated')
+    }
+    void written
+  }
+
+  templates(): TeamTemplateView[] {
+    return TEAM_TEMPLATES.map(template => ({ ...template, members: template.members.map(member => ({ ...member })) }))
+  }
+
+  async createTeamFromTemplate(input: {
+    templateId: string
+    name: string
+    workspaceId: string
+    provider: string
+    model: string
+  }): Promise<TeamAggregate> {
+    const template = findTemplate(input.templateId)
+    if (template === undefined) throw new HiveError('TEMPLATE_NOT_FOUND', `Unknown template '${input.templateId}'`)
+    const presets = await this.ctx.agentPresets.list()
+    const agentPreset = presets.find(preset => preset.broken === undefined && preset.id !== undefined)
+    if (agentPreset === undefined) {
+      throw new HiveError('PRESET_REFERENCE_INVALID', 'No usable Agent Preset is available')
+    }
+    const permissions = this.ctx.permissionPresets.names
+    const members: Array<{ assistantId: string; role: 'leader' | 'member' }> = []
+    for (const member of template.members) {
+      const assistant = await this.createAssistant({
+        name: member.roleName,
+        description: `${template.name} template role`,
+        instructions: member.instructions,
+        provider: input.provider,
+        model: input.model,
+        agentPresetId: agentPreset.id,
+        permissionPresetId: permissions.includes(member.permissionPresetId)
+          ? member.permissionPresetId
+          : permissions[0] ?? 'read-only',
+        skillAllowlist: [],
+        mcpServers: [],
+      })
+      members.push({ assistantId: assistant.id, role: member.role })
+    }
+    const draft = await this.createTeamDraft({
+      name: input.name,
+      workspaceId: input.workspaceId,
+      directMemberChat: true,
+      members,
+    })
+    return this.startTeam(draft.id)
+  }
+
+  exportTeam(teamId: string): TeamExportView {
+    const team = requireTeam(this.store, teamId)
+    return {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      team: { name: team.name, directMemberChat: team.directMemberChat },
+      assistants: Object.values(team.members).map(member => ({
+        name: member.displayName,
+        instructions: member.assistantSnapshot.instructions,
+        provider: member.assistantSnapshot.provider,
+        model: member.assistantSnapshot.model,
+        ...(member.assistantSnapshot.reasoningEffort === undefined
+          ? {}
+          : { reasoningEffort: member.assistantSnapshot.reasoningEffort }),
+        agentPresetId: member.assistantSnapshot.agentPresetId,
+        permissionPresetId: member.permissionPresetId,
+        skillAllowlist: [...member.assistantSnapshot.skillAllowlist],
+        mcpServers: [...member.assistantSnapshot.mcpServers],
+        role: member.role,
+      })),
+    }
+  }
+
+  async importTeam(
+    name: string,
+    workspaceId: string,
+    data: TeamExportView,
+  ): Promise<TeamAggregate> {
+    if (data.schemaVersion !== 1 || !Array.isArray(data.assistants) || data.assistants.length === 0) {
+      throw new HiveError('EXPORT_INVALID', 'The team file is not a Hive team export')
+    }
+    const leaders = data.assistants.filter(assistant => assistant.role === 'leader')
+    if (leaders.length !== 1) {
+      throw new HiveError('EXPORT_INVALID', 'The exported team must contain exactly one Leader')
+    }
+    const members: Array<{ assistantId: string; role: 'leader' | 'member' }> = []
+    for (const entry of data.assistants) {
+      let created: AssistantTemplate
+      try {
+        created = await this.createAssistant({
+          name: entry.name,
+          description: 'Imported from a Hive team file',
+          instructions: entry.instructions,
+          provider: entry.provider,
+          model: entry.model,
+          ...(entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort }),
+          agentPresetId: entry.agentPresetId,
+          permissionPresetId: entry.permissionPresetId,
+          skillAllowlist: entry.skillAllowlist,
+          mcpServers: entry.mcpServers,
+        })
+      } catch (error) {
+        throw new HiveError('EXPORT_INVALID', `Cannot import assistant '${entry.name}'`, undefined, { cause: error })
+      }
+      members.push({ assistantId: created.id, role: entry.role })
+    }
+    const draft = await this.createTeamDraft({
+      name,
+      workspaceId,
+      directMemberChat: data.team.directMemberChat,
+      members,
+    })
+    return this.startTeam(draft.id)
+  }
+
+  async forceDetach(teamId: string): Promise<TeamAggregate> {
+    const team = requireTeam(this.store, teamId)
+    await this.requireRuntime().forceReleaseTeam(teamId)
+    const now = new Date().toISOString()
+    const next = await this.store.updateTeam(teamId, current => ({
+      ...current,
+      state: 'active',
+      members: mapMembers(current.members, member => ({
+        ...member,
+        sessionId: `dsh-hive:${randomUUID()}`,
+        desiredState: 'offline',
+        lastRuntimeState: 'offline',
+      })),
+      tasks: current.tasks,
+      outbox: {},
+      revision: current.revision + 1,
+      updatedAt: now,
+    }))
+    this.memoryCache.delete(teamId)
+    await this.activity('team.forced_detach', teamId, next.revision, `Team ${team.name} detached from stale sessions`)
+    this.publish('team', teamId, next.revision, 'team.forced_detach')
+    return next
+  }
+
+  async forceDelete(teamId: string, confirmation: string): Promise<void> {
+    const team = requireTeam(this.store, teamId)
+    if (confirmation !== team.name) {
+      throw new HiveError('INVALID_REQUEST', 'Team name confirmation does not match')
+    }
+    await this.requireRuntime().forceReleaseTeam(teamId)
+    await this.deleteTeamRecords(teamId)
+  }
+
+  setSseClientCount(count: number): void {
+    this.sseClients = count
+  }
+
+  async health(): Promise<HealthReportView> {
+    const checks: HealthCheckView[] = []
+    const teams = this.store.listTeams()
+    const members = teams.reduce((total, team) => total + Object.keys(team.members).length, 0)
+    const messages = teams.reduce((total, team) => total + this.store.listMessages(team.id).length, 0)
+    const activities = teams.reduce((total, team) => total + this.store.listActivities(team.id).length, 0)
+    const providers = this.ctx.llm.listProviders()
+    let modelCount = 0
+    try {
+      for (const provider of providers) modelCount += (await this.ctx.llm.listModels(provider.id)).length
+    } catch {
+      modelCount = 0
+    }
+    checks.push({
+      id: 'models',
+      status: modelCount > 0 ? 'ok' : 'error',
+      detail: `${providers.length} providers, ${modelCount} models`,
+    })
+    let presets: Awaited<ReturnType<Context['agentPresets']['list']>> = []
+    try {
+      presets = await this.ctx.agentPresets.list()
+    } catch {
+      presets = []
+    }
+    const brokenPresets = presets.filter(preset => preset.broken !== undefined)
+    checks.push({
+      id: 'agent-presets',
+      status: presets.length === 0 ? 'error' : brokenPresets.length > 0 ? 'warn' : 'ok',
+      detail: brokenPresets.length === 0
+        ? `${presets.length} presets`
+        : `${brokenPresets.length} broken preset(s): ${brokenPresets.map(preset => preset.id).join(', ')}`,
+    })
+    const missingWorkspaces = teams.filter(team => team.workspacePath.length === 0)
+    checks.push({
+      id: 'workspaces',
+      status: missingWorkspaces.length === 0 ? 'ok' : 'warn',
+      detail: `${teams.length} teams, ${missingWorkspaces.length} without a workspace`,
+    })
+    checks.push({
+      id: 'watchers',
+      status: this.workspace.watcherCount() > 0 || teams.length === 0 ? 'ok' : 'warn',
+      detail: `${this.workspace.watcherCount()} workspace watcher(s)`,
+    })
+    checks.push({
+      id: 'node',
+      status: 'ok',
+      detail: `${process.version} on ${process.platform}`,
+    })
+    return {
+      pluginVersion: PLUGIN_VERSION,
+      nodeVersion: process.version,
+      platform: process.platform,
+      checks,
+      counts: { teams: teams.length, members, messages, activities },
+      watchers: this.workspace.watcherCount(),
+      sseClients: this.sseClients,
+    }
+  }
+
+  async createUserTask(
+    teamId: string,
+    input: {
+      title: string
+      description?: string
+      ownerSlotId?: string
+      fileScopes?: string[]
+      dependencyIds?: string[]
+      requiresApproval?: boolean
+    },
+  ): Promise<TeamWorkbenchView> {
+    const team = requireTeam(this.store, teamId)
+    if (team.state !== 'active' && team.state !== 'error') {
+      throw new HiveError('TEAM_NOT_ACTIVE', `Cannot add tasks while the team is '${team.state}'`)
+    }
+    await this.requireRuntime().createUserTask(teamId, input)
+    return this.getWorkbench(teamId)
+  }
+
+  async decideTaskApproval(
+    teamId: string,
+    taskId: string,
+    decision: 'approve' | 'reject',
+  ): Promise<TeamWorkbenchView> {
+    requireTeam(this.store, teamId)
+    await this.requireRuntime().decideTaskApproval(teamId, taskId, decision)
+    return this.getWorkbench(teamId)
+  }
+
   publishConversation(teamId: string, revision: number, conversation?: MemberConversationView): void {
     this.publish('conversation', teamId, revision, 'member.conversation', conversation)
   }
@@ -1060,6 +1366,13 @@ function normalizeAssistantInput(input: CreateAssistantInput): CreateAssistantIn
     skillAllowlist: unique(input.skillAllowlist),
     mcpServers: unique(input.mcpServers),
   }
+}
+
+function mapMembers(
+  members: Record<string, TeamMemberSlot>,
+  update: (member: TeamMemberSlot) => TeamMemberSlot,
+): Record<string, TeamMemberSlot> {
+  return Object.fromEntries(Object.entries(members).map(([id, member]) => [id, update(member)]))
 }
 
 function unique(values: readonly string[]): string[] {

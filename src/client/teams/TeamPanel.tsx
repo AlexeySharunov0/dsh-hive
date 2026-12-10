@@ -29,6 +29,7 @@ import { openTeam } from '../store.js'
 import { isTeamExecuting } from '../team-status.js'
 import type { WorkspaceChoice } from '../types.js'
 import { ConversationColumn } from '../workbench/ConversationColumn.js'
+import { WorkbenchInspector } from '../workbench/Inspector.js'
 import { WorkspacePanel } from '../workspace/WorkspacePanel.js'
 import { t } from '../i18n/index.js'
 
@@ -352,6 +353,7 @@ function TeamWorkbench({
             ))}
           </div>
         </div>
+        <WorkbenchInspector team={team} snapshot={snapshot} onReload={load} />
       </div>
       {workspaceVisible && (
         <WorkspacePanel

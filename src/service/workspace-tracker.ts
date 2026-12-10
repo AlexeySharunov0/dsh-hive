@@ -91,6 +91,10 @@ export class WorkspaceTracker {
     await Promise.all([watched.fileWatcher.close(), watched.gitWatcher.close()])
   }
 
+  count(): number {
+    return this.watched.size
+  }
+
   async dispose(): Promise<void> {
     await Promise.all([...this.watched.keys()].map(teamId => this.unwatch(teamId)))
   }

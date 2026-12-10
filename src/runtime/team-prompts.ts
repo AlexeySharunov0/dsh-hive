@@ -1,11 +1,19 @@
 import type { TeamAggregate, TeamMemberSlot } from '../domain/types.js'
 
-export function memberPrompt(team: TeamAggregate, member: TeamMemberSlot): string {
+export function memberPrompt(
+  team: TeamAggregate,
+  member: TeamMemberSlot,
+  memory?: string,
+): string {
+  const memorySection = memory === undefined || memory.trim().length === 0
+    ? ''
+    : `Shared team memory (.dsh-hive/memory.md):\n${memory.trim()}`
   return [
     `You are ${member.displayName}, an independent Agent in the team “${team.name}”.`,
     `Your role is ${member.role}. The leader coordinates work but does not own other Agents.`,
     'All team members operate in the same Workspace. Coordinate before editing overlapping files.',
     member.assistantSnapshot.instructions,
+    memorySection,
   ].filter(Boolean).join('\n\n')
 }
 
