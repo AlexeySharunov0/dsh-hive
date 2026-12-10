@@ -5,7 +5,8 @@ describe('taskStatusLabel', () => {
   it.each([
     ['pending', '待处理'],
     ['assigned', '已分配'],
-    ['in_progress', '进行中'],
+    ['running', '进行中'],
+    ['blocked', '受阻'],
     ['completed', '已完成'],
     ['failed', '失败'],
     ['cancelled', '已取消'],
@@ -21,7 +22,8 @@ describe('taskStatusLabel', () => {
     expect(TASK_STATE_LABELS).toEqual({
       pending: '待处理',
       assigned: '已分配',
-      in_progress: '进行中',
+      running: '进行中',
+      blocked: '受阻',
       completed: '已完成',
       failed: '失败',
       cancelled: '已取消',

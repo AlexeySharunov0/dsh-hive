@@ -16,12 +16,11 @@ export function requireMessageContent(value: string): string {
 }
 
 export function createTeamMessage(
-  input: Omit<TeamMessage, 'schemaVersion' | 'attachments' | 'deliveryState' | 'createdAt'>,
+  input: Omit<TeamMessage, 'schemaVersion' | 'deliveryState' | 'createdAt'>,
 ): TeamMessage {
   return {
     schemaVersion: 1,
     ...input,
-    attachments: [],
     deliveryState: 'queued',
     createdAt: new Date().toISOString(),
   }

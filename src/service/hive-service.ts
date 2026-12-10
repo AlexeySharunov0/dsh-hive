@@ -20,7 +20,6 @@ import {
   type CloneTeamInput,
   type CreateAssistantInput,
   type CreateTeamDraftInput,
-  type Operation,
   type Page,
   type TeamActivity,
   type TeamAggregate,
@@ -57,7 +56,7 @@ export interface MutationOptions {
 
 export interface HiveChange {
   cursor: number
-  entityType: 'assistant' | 'assistant-builder' | 'team' | 'operation' | 'conversation' | 'workspace' | 'catalog'
+  entityType: 'assistant' | 'assistant-builder' | 'team' | 'conversation' | 'workspace' | 'catalog'
   entityId: string
   revision: number
   kind: string
@@ -491,7 +490,6 @@ export class HiveService extends Service {
       members,
       retiredSessions: {},
       tasks: {},
-      leases: {},
       outbox: {},
       revision: 1,
       createdAt: now,
@@ -536,7 +534,6 @@ export class HiveService extends Service {
       members,
       retiredSessions: {},
       tasks: {},
-      leases: {},
       outbox: {},
       revision: 1,
       createdAt: now,
@@ -892,14 +889,6 @@ export class HiveService extends Service {
     await this.store.deleteTeam(teamId)
     await this.workspace.unwatch(teamId)
     this.publish('team', teamId, team.revision + 1, 'team.deleted')
-  }
-
-  getOperation(id: string): Operation {
-    const operation = this.store.getOperation(id)
-    if (operation === undefined) {
-      throw new HiveError('INVALID_REQUEST', `Unknown operation '${id}'`)
-    }
-    return operation
   }
 
   private async validateAssistantReferences(input: CreateAssistantInput): Promise<void> {

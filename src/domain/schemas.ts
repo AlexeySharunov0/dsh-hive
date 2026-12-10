@@ -82,21 +82,6 @@ export const teamTaskSchema = z.object({
   updatedAt: isoDate,
 }).strict()
 
-export const fileScopeLeaseSchema = z.object({
-  id: nonEmpty,
-  slotId: nonEmpty,
-  taskId: nonEmpty,
-  path: nonEmpty,
-  acquiredAt: isoDate,
-  expiresAt: isoDate.optional(),
-}).strict()
-
-const attachmentRefSchema = z.object({
-  kind: z.enum(['workspace_path', 'url']),
-  value: nonEmpty,
-  label: z.string().optional(),
-}).strict()
-
 export const teamMessageSchema = z.object({
   schemaVersion: z.literal(1),
   id: nonEmpty,
@@ -112,8 +97,7 @@ export const teamMessageSchema = z.object({
   type: z.enum(['instruction', 'progress', 'result', 'question', 'warning', 'system']),
   content: z.string(),
   relatedTaskId: nonEmpty.optional(),
-  attachments: z.array(attachmentRefSchema),
-  deliveryState: z.enum(['queued', 'delivered', 'read', 'failed']),
+  deliveryState: z.enum(['queued', 'delivered', 'failed']),
   idempotencyKey: nonEmpty,
   createdAt: isoDate,
 }).strict()
@@ -138,7 +122,6 @@ export const teamAggregateSchema = z.object({
   members: z.record(z.string(), teamMemberSlotSchema),
   retiredSessions: z.record(z.string(), retiredMemberSessionSchema),
   tasks: z.record(z.string(), teamTaskSchema),
-  leases: z.record(z.string(), fileScopeLeaseSchema),
   outbox: z.record(z.string(), teamMessageSchema),
   revision: z.int().positive(),
   createdAt: isoDate,
@@ -154,20 +137,6 @@ export const teamActivitySchema = z.object({
   summary: z.string(),
   revision: z.int().nonnegative(),
   createdAt: isoDate,
-}).strict()
-
-export const operationSchema = z.object({
-  schemaVersion: z.literal(1),
-  id: nonEmpty,
-  teamId: nonEmpty.optional(),
-  kind: z.enum(['dissolve_team', 'remove_member', 'sync_member', 'migrate_records']),
-  state: z.enum(['pending', 'running', 'blocked', 'completed', 'failed']),
-  stage: nonEmpty,
-  cursor: z.string().optional(),
-  errorCode: z.string().optional(),
-  errorMessage: z.string().optional(),
-  createdAt: isoDate,
-  updatedAt: isoDate,
 }).strict()
 
 export const createAssistantInputSchema = assistantTemplateSchema.pick({

@@ -454,7 +454,6 @@ export class TeamRuntime {
           ...current,
           state: shouldRestart ? 'starting' : 'draft',
           tasks: {},
-          leases: {},
           outbox: {},
           retiredSessions: current.state === 'draft'
             ? current.retiredSessions

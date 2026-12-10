@@ -7,7 +7,6 @@ import type { Config } from '../src/config.js'
 import { HiveError } from '../src/domain/errors.js'
 import type {
   AssistantTemplate,
-  Operation,
   TeamActivity,
   TeamAggregate,
   TeamMessage,
@@ -403,7 +402,6 @@ describe('HiveService', () => {
       directMemberChat: false,
       revision: 1,
       tasks: {},
-      leases: {},
       outbox: {},
       retiredSessions: {},
     })
@@ -832,7 +830,6 @@ describe('HiveService', () => {
 
     expect(reset.state).toBe('active')
     expect(Object.keys(reset.tasks)).toHaveLength(0)
-    expect(Object.keys(reset.leases)).toHaveLength(0)
     expect(Object.keys(reset.outbox)).toHaveLength(0)
     const newSessionIds = Object.values(reset.members).map(member => member.sessionId)
     expect(newSessionIds).toHaveLength(oldSessionIds.length)
@@ -990,7 +987,6 @@ class MemoryStore implements HiveStore {
   private teams = new Map<string, TeamAggregate>()
   private messages = new Map<string, TeamMessage>()
   private activities = new Map<string, TeamActivity>()
-  private operations = new Map<string, Operation>()
 
   getAssistant(id: string) { return this.assistants.get(id) }
   listAssistants() { return [...this.assistants.values()] }
@@ -1015,14 +1011,6 @@ class MemoryStore implements HiveStore {
   listActivities(teamId: string) { return [...this.activities.values()].filter(value => value.teamId === teamId) }
   async putActivity(value: TeamActivity) { this.activities.set(value.id, value) }
   async deleteActivity(id: string) { return this.activities.delete(id) }
-
-  getOperation(id: string) { return this.operations.get(id) }
-  listOperations() { return [...this.operations.values()] }
-  async putOperation(value: Operation) { this.operations.set(value.id, value) }
-  updateOperation(id: string, update: (current: Operation) => Operation) {
-    return updateMap(this.operations, id, update)
-  }
-  async deleteOperation(id: string) { return this.operations.delete(id) }
 }
 
 async function updateMap<T>(map: Map<string, T>, id: string, update: (current: T) => T): Promise<T> {
