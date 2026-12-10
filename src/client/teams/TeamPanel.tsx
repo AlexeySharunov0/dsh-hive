@@ -11,6 +11,7 @@ import {
 import type {
   AssistantView,
   CatalogView,
+  TeamExportView,
   TeamView,
   TeamWorkbenchView,
 } from '../../transport/contracts.js'
@@ -53,6 +54,7 @@ export function TeamPanel({
 }): JSX.Element {
   const [creating, setCreating] = useState(false)
   const [createMode, setCreateMode] = useState<'templates' | 'custom'>('templates')
+  const [importOpen, setImportOpen] = useState(false)
   const [managingAssistants, setManagingAssistants] = useState(false)
   const selectedTeam = teams.find(team => team.id === selectedTeamId)
   const visibleTeams = selectedTeamId === undefined
@@ -79,6 +81,7 @@ export function TeamPanel({
         </div>
         <div className={css.sectionHeaderActions}>
           <Button variant="outline" onClick={() => { setManagingAssistants(true) }}>{t('管理助手')}</Button>
+          <Button variant="outline" onClick={() => { setImportOpen(true) }}>{t('Import team')}</Button>
           <Button variant="primary" disabled={assistants.length === 0} onClick={() => { setCreating(true) }}>{t('组建团队')}</Button>
         </div>
       </div>}
@@ -123,6 +126,26 @@ export function TeamPanel({
             onChanged={onChanged}
           />
         </div>
+      </AnimatedModal>
+      <AnimatedModal
+        open={importOpen}
+        onClose={() => { setImportOpen(false) }}
+        title={t('Import team')}
+        closeLabel={t('关闭')}
+        description={t('Load a team exported from Hive. Assistants are recreated from the file.')}
+        className={css.teamCreateDialog ?? ''}
+        contentClassName={css.teamCreateContent ?? ''}
+      >
+        <ImportTeamForm
+          catalog={catalog}
+          pickWorkspace={pickWorkspace}
+          onCancel={() => { setImportOpen(false) }}
+          onImported={async teamId => {
+            setImportOpen(false)
+            openTeam(teamId)
+            await onChanged()
+          }}
+        />
       </AnimatedModal>
       <AnimatedModal
         open={creating}
@@ -831,6 +854,51 @@ function TeamCard({
     }
   }
 
+  async function exportTeam(): Promise<void> {
+    setBusy(true)
+    try {
+      const data = await callHive('team.export', { teamId: team.id })
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `${team.name.replace(/[^\w.-]+/g, '-')}.hive.json`
+      anchor.click()
+      URL.revokeObjectURL(url)
+      setError(undefined)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function forceDetach(): Promise<void> {
+    setBusy(true)
+    try {
+      await callHive('team.forceDetach', { teamId: team.id })
+      setError(undefined)
+      await onChanged()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function forceDelete(): Promise<void> {
+    setBusy(true)
+    try {
+      await callHive('team.forceDelete', { teamId: team.id, confirmation: team.name })
+      setError(undefined)
+      await onChanged()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function changeLeader(successorSlotId: string): Promise<void> {
     if (successorSlotId === team.leaderSlotId) return
     setBusy(true)
@@ -927,6 +995,31 @@ function TeamCard({
           }}
         >{t('复制团队')}</Button>
       </div>
+      <div className={css.contextResetPanel}>
+        <div className={css.contextResetCopy}>
+          <strong>{t('Export team')}</strong>
+          <span>{t('Download the members and their settings as a JSON file. Sessions and tasks are not included.')}</span>
+        </div>
+        <Button variant="outline" disabled={busy} onClick={() => { void exportTeam() }}>
+          {t('Export')}
+        </Button>
+      </div>
+      {needsRecovery(team.state) && (
+        <div className={`${css.contextResetPanel} ${css.recoveryPanel ?? ''}`}>
+          <div className={css.contextResetCopy}>
+            <strong>{t('This team is stuck')}</strong>
+            <span>{t('Its sessions are held by another process. Detach them to continue with fresh sessions, or delete the team.')}</span>
+          </div>
+          <div className={css.recoveryActions}>
+            <button type="button" className={css.dangerButton} disabled={busy} onClick={() => { void forceDetach() }}>
+              {t('Detach sessions')}
+            </button>
+            <button type="button" className={css.dangerButton} disabled={busy} onClick={() => { void forceDelete() }}>
+              {t('Delete team')}
+            </button>
+          </div>
+        </div>
+      )}
       {tasks.length > 0 && (
         <div className={css.taskList}>
           <strong className={css.taskTitle}>{t('任务板')}</strong>
@@ -1341,6 +1434,139 @@ function TeamForm({
         <Button variant="outline" onClick={onCancel} disabled={saving}>{t('取消')}</Button>
         <Button variant="primary" type="submit" disabled={saving || !canSubmit}>
           {saving ? t('创建并启动中…') : t('创建并启动')}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+
+function needsRecovery(state: string): boolean {
+  return state === 'ownership_conflict'
+    || state === 'deleting'
+    || state === 'delete_blocked'
+    || state === 'error'
+}
+
+function ImportTeamForm({
+  catalog,
+  pickWorkspace,
+  onCancel,
+  onImported,
+}: {
+  catalog: CatalogView | undefined
+  pickWorkspace: () => Promise<WorkspaceChoice | null>
+  onCancel: () => void
+  onImported: (teamId: string) => Promise<void>
+}): JSX.Element {
+  const workspaces = catalog?.workspaces.filter(workspace => workspace.status === 'ok') ?? []
+  const [data, setData] = useState<TeamExportView>()
+  const [name, setName] = useState('')
+  const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? '')
+  const [pickedWorkspace, setPickedWorkspace] = useState<WorkspaceChoice>()
+  const [picking, setPicking] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
+
+  const options = [...workspaces]
+  if (pickedWorkspace !== undefined && !options.some(item => item.id === pickedWorkspace.id)) {
+    options.push({ ...pickedWorkspace, status: 'ok' })
+  }
+
+  async function chooseWorkspace(): Promise<void> {
+    setPicking(true)
+    try {
+      const choice = await pickWorkspace()
+      if (choice === null) return
+      setPickedWorkspace(choice)
+      setWorkspaceId(choice.id)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setPicking(false)
+    }
+  }
+
+  async function readFile(file: File | undefined): Promise<void> {
+    if (file === undefined) return
+    try {
+      const parsed = JSON.parse(await file.text()) as TeamExportView
+      if (parsed.schemaVersion !== 1 || !Array.isArray(parsed.assistants)) {
+        throw new Error(t('This file is not a Hive team export'))
+      }
+      setData(parsed)
+      setName(parsed.team?.name ?? file.name.replace(/\.hive\.json$/, ''))
+      setError(undefined)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    }
+  }
+
+  async function submit(): Promise<void> {
+    if (data === undefined || saving) return
+    setSaving(true)
+    try {
+      const team = await callHive('team.import', { name, workspaceId, data })
+      await onImported(team.id)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className={css.importForm} onSubmit={event => { event.preventDefault(); void submit() }}>
+      <label className={css.field}>
+        <span className={css.label}>{t('Team file')}</span>
+        <input
+          type="file"
+          accept="application/json,.json"
+          onChange={event => { void readFile(event.target.files?.[0]) }}
+          className={css.input}
+        />
+      </label>
+      <label className={css.field}>
+        <span className={css.label}>{t('团队名称')}</span>
+        <input
+          required
+          value={name}
+          onChange={event => { setName(event.target.value) }}
+          placeholder={t('输入团队名称')}
+          className={css.input}
+        />
+      </label>
+      <label className={css.field}>
+        <span className={css.label}>{t('Workspace')}</span>
+        <div className={css.workspacePickerRow}>
+          <select
+            required
+            value={workspaceId}
+            onChange={event => { setWorkspaceId(event.target.value) }}
+            className={css.input}
+          >
+            <option value="">{options.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}</option>
+            {options.map(item => <option key={item.id} value={item.id}>{item.title} — {item.path}</option>)}
+          </select>
+          <Button variant="outline" type="button" disabled={picking || saving} onClick={() => { void chooseWorkspace() }}>
+            {picking ? t('选择中…') : t('选择文件夹')}
+          </Button>
+        </div>
+      </label>
+      {data !== undefined && (
+        <p className={css.cloneTeamNotice}>
+          {t('{count} assistants will be recreated. Their models must exist in this profile.', { count: data.assistants.length })}
+        </p>
+      )}
+      {error && <div role="alert" className={css.inlineError}>{error}</div>}
+      <div className={css.teamBuilderActions}>
+        <Button variant="outline" type="button" onClick={onCancel} disabled={saving}>{t('取消')}</Button>
+        <Button
+          variant="primary"
+          type="submit"
+          disabled={saving || data === undefined || name.trim().length === 0 || workspaceId === ''}
+        >
+          {saving ? t('Importing…') : t('Import')}
         </Button>
       </div>
     </form>

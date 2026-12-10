@@ -2926,3 +2926,21 @@ textarea.input {
   font-size: 11px;
   color: var(--dsw-alias-label-tertiary);
 }
+
+.importForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  max-width: 560px;
+}
+
+.recoveryPanel {
+  border-color: var(--dsw-alias-state-warn-primary, #d97706);
+}
+
+.recoveryActions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
