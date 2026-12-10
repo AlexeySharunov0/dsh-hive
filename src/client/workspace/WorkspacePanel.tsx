@@ -12,6 +12,7 @@ import {
 import type {
   TeamView,
   WorkspaceEntryView,
+  WorkspaceFileView,
   WorkspaceGitChangeView,
   WorkspaceGitDiffView,
   WorkspaceGitStatusView,
@@ -39,6 +40,11 @@ export function WorkspacePanel({
   const [fileRefreshing, setFileRefreshing] = useState(false)
   const [gitRefreshing, setGitRefreshing] = useState(false)
   const [treeRefreshToken, setTreeRefreshToken] = useState(0)
+  const [query, setQuery] = useState('')
+  const [searchResults, setSearchResults] = useState<WorkspaceEntryView[] | undefined>()
+  const [searching, setSearching] = useState(false)
+  const [preview, setPreview] = useState<{ path: string; view: WorkspaceFileView } | undefined>()
+  const [previewLoading, setPreviewLoading] = useState<string>()
   const fileLoadGeneration = useRef(0)
   const gitLoadGeneration = useRef(0)
 
@@ -97,6 +103,35 @@ export function WorkspacePanel({
     }
   }, [load, team.id])
 
+  useEffect(() => {
+    const trimmed = query.trim()
+    if (trimmed.length === 0) {
+      setSearchResults(undefined)
+      setSearching(false)
+      return
+    }
+    setSearching(true)
+    const timer = window.setTimeout(() => {
+      void callHive('team.workspace.search', { teamId: team.id, query: trimmed, limit: 60 })
+        .then(results => { setSearchResults(results) })
+        .catch(() => { setSearchResults([]) })
+        .finally(() => { setSearching(false) })
+    }, 150)
+    return () => { window.clearTimeout(timer) }
+  }, [query, team.id])
+
+  async function openFile(path: string): Promise<void> {
+    setPreviewLoading(path)
+    try {
+      const view = await callHive('team.workspace.read', { teamId: team.id, path })
+      setPreview({ path, view })
+    } catch (cause) {
+      setFileError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setPreviewLoading(undefined)
+    }
+  }
+
   const refreshing = fileRefreshing || gitRefreshing
   return (
     <>
@@ -151,16 +186,46 @@ export function WorkspacePanel({
         <div className={css.workspaceContent}>
           {activeTab === 'files' ? (
             <div className={css.fileTree}>
-              {entries.map(entry => (
-                <WorkspaceTreeRow
-                  key={entry.path}
-                  teamId={team.id}
-                  entry={entry}
-                  depth={0}
-                  refreshToken={treeRefreshToken}
-                />
-              ))}
-              {entries.length === 0 && !fileError && (
+              <input
+                type="search"
+                value={query}
+                className={css.fileSearch}
+                placeholder={t('Search files')}
+                aria-label={t('Search files')}
+                onChange={event => { setQuery(event.target.value) }}
+              />
+              {searchResults !== undefined
+                ? (
+                    <div className={css.searchResults}>
+                      {searchResults.map(result => (
+                        <button
+                          key={result.path}
+                          type="button"
+                          className={css.searchResultRow}
+                          onClick={() => { void openFile(result.path) }}
+                          title={result.path}
+                        >
+                          <span className={css.fileKindIcon}>{result.kind === 'directory' ? '▸' : '·'}</span>
+                          <span>{result.path}</span>
+                          {previewLoading === result.path && <span className={css.fileEmpty}>{t('Loading…')}</span>}
+                        </button>
+                      ))}
+                      {searchResults.length === 0 && (
+                        <span className={css.fileEmpty}>{searching ? t('正在搜索…') : t('没有匹配的 Workspace 文件')}</span>
+                      )}
+                    </div>
+                  )
+                : entries.map(entry => (
+                    <WorkspaceTreeRow
+                      key={entry.path}
+                      teamId={team.id}
+                      entry={entry}
+                      depth={0}
+                      refreshToken={treeRefreshToken}
+                      onOpenFile={path => { void openFile(path) }}
+                    />
+                  ))}
+              {searchResults === undefined && entries.length === 0 && !fileError && (
                 <span className={css.fileEmpty}>{fileRefreshing ? t('正在读取目录…') : t('目录为空')}</span>
               )}
               {fileError && <span className={css.fileError}>{fileError}</span>}
@@ -180,6 +245,43 @@ export function WorkspacePanel({
         target={diffTarget}
         onClose={() => { setDiffTarget(undefined) }}
       />
+      <AnimatedModal
+        open={preview !== undefined}
+        onClose={() => { setPreview(undefined) }}
+        title={preview?.path ?? t('文件变更')}
+        closeLabel={t('Close preview')}
+        className={css.previewDialog ?? ''}
+      >
+        {preview !== undefined && (
+          <div className={css.previewShell}>
+            <div className={css.previewMeta}>
+              <span>
+                {preview.view.kind === 'missing'
+                  ? t('File not found')
+                  : `${formatBytes(preview.view.bytes)}${preview.view.truncated ? ` · ${t('preview truncated')}` : ''}`}
+              </span>
+              <button
+                type="button"
+                className={css.previewButton}
+                onClick={() => { void navigator.clipboard?.writeText(preview.path) }}
+              >
+                {t('Copy path')}
+              </button>
+            </div>
+            <div className={css.previewBody}>
+              {preview.view.kind === 'binary' && (
+                <p className={css.previewHint}>{t('Binary files cannot be shown as text.')}</p>
+              )}
+              {preview.view.kind === 'missing' && (
+                <p className={css.previewHint}>{t('This file no longer exists.')}</p>
+              )}
+              {preview.view.kind === 'text' && (
+                <pre className={css.previewCode}>{preview.view.content}</pre>
+              )}
+            </div>
+          </div>
+        )}
+      </AnimatedModal>
     </>
   )
 }
@@ -422,11 +524,13 @@ function WorkspaceTreeRow({
   entry,
   depth,
   refreshToken,
+  onOpenFile,
 }: {
   teamId: string
   entry: WorkspaceEntryView
   depth: number
   refreshToken: number
+  onOpenFile: (path: string) => void
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const [children, setChildren] = useState<WorkspaceEntryView[]>()
@@ -441,6 +545,7 @@ function WorkspaceTreeRow({
 
   function toggle(): void {
     if (entry.kind === 'directory') setOpen(current => !current)
+    else if (entry.kind === 'file') onOpenFile(entry.path)
   }
 
   return (
@@ -467,6 +572,7 @@ function WorkspaceTreeRow({
           entry={child}
           depth={depth + 1}
           refreshToken={refreshToken}
+          onOpenFile={onOpenFile}
         />
       ))}
     </div>
@@ -485,4 +591,11 @@ function FileOutlineIcon({ size }: { size: number }): JSX.Element {
       <path d="M8.5 1.75v3.5H12" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
     </svg>
   )
+}
+
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }

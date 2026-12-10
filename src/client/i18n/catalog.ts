@@ -390,4 +390,13 @@ export const catalog: Record<string, Translation> = {
   '"{name}" is waiting for your answer.': { zh: '“{name}”正在等待你的回答。', ru: '«{name}» ждёт вашего ответа.' },
   'Notify me when a member needs an answer': { zh: '成员需要回答时通知我', ru: 'Уведомлять, когда участнику нужен ответ' },
   'Uses desktop notifications; the browser asks for permission once.': { zh: '使用桌面通知，浏览器只会询问一次权限。', ru: 'Используются системные уведомления; браузер спросит разрешение один раз.' },
+
+  'Search files': { zh: '搜索文件', ru: 'Поиск файлов' },
+  'Loading…': { zh: '加载中…', ru: 'Загружаем…' },
+  'Close preview': { zh: '关闭预览', ru: 'Закрыть просмотр' },
+  'File not found': { zh: '文件不存在', ru: 'Файл не найден' },
+  'preview truncated': { zh: '预览已截断', ru: 'просмотр обрезан' },
+  'Copy path': { zh: '复制路径', ru: 'Копировать путь' },
+  'Binary files cannot be shown as text.': { zh: '二进制文件无法以文本显示。', ru: 'Бинарный файл нельзя показать текстом.' },
+  'This file no longer exists.': { zh: '该文件已不存在。', ru: 'Файла больше нет.' },
 }
