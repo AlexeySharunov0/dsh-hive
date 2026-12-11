@@ -455,4 +455,66 @@ export const catalog: Record<string, Translation> = {
   'Drag to resize the inspector': { zh: '拖动调整检查器高度', ru: 'Потяните, чтобы изменить высоту' },
 
   'Start team': { zh: '启动团队', ru: 'Запустить команду' },
+
+  'waiting on critic': { zh: '等待评审', ru: 'ждёт критика' },
+  'waiting on author': { zh: '等待作者', ru: 'ждёт автора' },
+  'waiting on refuter': { zh: '等待核验', ru: 'ждёт опровержения' },
+  'waiting on judge': { zh: '等待裁决', ru: 'ждёт судью' },
+  'waiting on you': { zh: '等待你', ru: 'ждёт вас' },
+  'closed': { zh: '已结束', ru: 'закрыт' },
+  'Round {round}/{max}': { zh: '第 {round}/{max} 轮', ru: 'Раунд {round}/{max}' },
+  'Send back': { zh: '退回', ru: 'Вернуть' },
+  'Accept': { zh: '接受', ru: 'Принять' },
+  'Cancel': { zh: '取消', ru: 'Отмена' },
+  'Select {name}': { zh: '选择 {name}', ru: 'Выбрать {name}' },
+
+  'Open conversations': { zh: '打开的对话', ru: 'Открытые чаты' },
+  'Jump to {name}’s conversation': { zh: '跳到 {name} 的对话', ru: 'Перейти к чату {name}' },
+  'Hide {name}’s column': { zh: '隐藏 {name} 的栏', ru: 'Скрыть колонку {name}' },
+  'Show a hidden member': { zh: '显示隐藏的成员', ru: 'Показать скрытого участника' },
+  'Show member': { zh: '显示成员', ru: 'Показать участника' },
+  'Click a name to jump to that chat. × hides the column — it does not remove the member.': {
+    zh: '点击名字跳到对应对话。× 只隐藏栏，不会把成员移出团队。',
+    ru: 'Нажмите имя, чтобы перейти к чату. × скрывает колонку, но не удаляет участника.',
+  },
+  'Open a team to start. Search when the list grows — recent teams stay on top, and the left rail is the shortcut.': {
+    zh: '打开一个团队开始工作。列表变长时用搜索；最近的团队在最上，左侧栏是快捷入口。',
+    ru: 'Откройте команду, чтобы начать. Если список длинный — ищите; недавние сверху, слева остаётся ярлык.',
+  },
+  'Open a team to work, or create one. Assistants share a workspace.': {
+    zh: '打开团队开始工作，或新建一个。助手共享同一个 Workspace。',
+    ru: 'Откройте команду или создайте новую. Помощники делят одну рабочую папку.',
+  },
+  'Search teams': { zh: '搜索团队', ru: 'Искать команды' },
+  'No teams match that search': { zh: '没有匹配的团队', ru: 'Нет команд по этому запросу' },
+  'No workspace': { zh: '未选择 Workspace', ru: 'Нет рабочей папки' },
+  'Continue': { zh: '继续', ru: 'Продолжить' },
+  'Filter tasks': { zh: '筛选任务', ru: 'Фильтр задач' },
+  'All': { zh: '全部', ru: 'Все' },
+  'Needs you': { zh: '需要你', ru: 'Нужны вы' },
+  'Nothing in this view.': { zh: '这一栏是空的。', ru: 'В этом виде пусто.' },
+  'No tasks yet. Type the work into the leader chat, or add one here.': {
+    zh: '还没有任务。在 Leader 对话里写下工作，或在这里添加。',
+    ru: 'Задач пока нет. Напишите работу в чат лидера или добавьте здесь.',
+  },
+  'Work the team is doing. Approve gated tasks and settle fights here.': {
+    zh: '团队正在做的工作。在这里批准受控任务、处理争议。',
+    ru: 'Работа команды. Здесь подтверждают задачи и разбирают споры.',
+  },
+  'What just happened on this team, newest first.': {
+    zh: '这个团队刚发生的事，最新在上。',
+    ru: 'Что только что произошло в команде, сначала новое.',
+  },
+  'Tokens each member spent, so you can see who is burning context.': {
+    zh: '每位成员消耗的 tokens，方便看出谁在烧上下文。',
+    ru: 'Токены каждого участника — видно, кто тратит контекст.',
+  },
+  'Shared notes the whole team can read on the next turn.': {
+    zh: '全队下一轮都能读到的共享笔记。',
+    ru: 'Общие заметки, которые команда читает на следующем ходе.',
+  },
+  'Whether Hive can reach Harness, models, and the workspace.': {
+    zh: 'Hive 能否连上 Harness、模型和 Workspace。',
+    ru: 'Может ли Hive достучаться до Harness, моделей и рабочей папки.',
+  },
 }

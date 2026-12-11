@@ -4,7 +4,7 @@ import type { CatalogView, TeamTemplateView } from '../../transport/contracts.js
 import { callHive } from '../api.js'
 import { t } from '../i18n/index.js'
 import css from '../Hive.module.css'
-import { Empty } from '../shared.js'
+import { Empty, HiveSelect } from '../shared.js'
 import type { WorkspaceChoice } from '../types.js'
 
 /**
@@ -162,24 +162,33 @@ export function TeamTemplates({
                 <div className={css.fieldRow}>
                   <label className={css.field}>
                     <span className={css.label}>{t('Provider')}</span>
-                    <select value={provider} onChange={event => { setProvider(event.target.value) }} className={css.input}>
-                      {providers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
+                    <HiveSelect
+                      value={provider}
+                      onChange={setProvider}
+                      options={providers.map(item => ({ value: item.id, label: item.name }))}
+                    />
                   </label>
                   <label className={css.field}>
                     <span className={css.label}>{t('Model')}</span>
-                    <select value={model} onChange={event => { setModel(event.target.value) }} className={css.input}>
-                      {(catalog?.models[provider] ?? []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
+                    <HiveSelect
+                      value={model}
+                      onChange={setModel}
+                      options={(catalog?.models[provider] ?? []).map(item => ({ value: item.id, label: item.name }))}
+                    />
                   </label>
                 </div>
                 <label className={css.field}>
                   <span className={css.label}>{t('Workspace')}</span>
                   <div className={css.workspacePickerRow}>
-                    <select required value={workspaceId} onChange={event => { setWorkspaceId(event.target.value) }} className={css.input}>
-                      <option value="">{workspaceOptions.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}</option>
-                      {workspaceOptions.map(item => <option key={item.id} value={item.id}>{item.title} — {item.path}</option>)}
-                    </select>
+                    <HiveSelect
+                      value={workspaceId}
+                      onChange={setWorkspaceId}
+                      placeholder={workspaceOptions.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}
+                      options={workspaceOptions.map(item => ({
+                        value: item.id,
+                        label: `${item.title} — ${item.path}`,
+                      }))}
+                    />
                     <Button
                       variant="outline"
                       type="button"

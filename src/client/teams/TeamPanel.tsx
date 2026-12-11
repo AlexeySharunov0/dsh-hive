@@ -26,7 +26,7 @@ import {
   saveVisibleMemberSlots,
   toggleVisibleMemberSlot,
 } from '../member-visibility.js'
-import { AnimatedModal, Empty, Field } from '../shared.js'
+import { AnimatedModal, Empty, Field, HiveSelect } from '../shared.js'
 import { closeHive, openTeam } from '../store.js'
 import { isTeamExecuting } from '../team-status.js'
 import type { WorkspaceChoice } from '../types.js'
@@ -60,6 +60,7 @@ export function TeamPanel({
   const [createMode, setCreateMode] = useState<'templates' | 'custom'>('templates')
   const [importOpen, setImportOpen] = useState(false)
   const [managingAssistants, setManagingAssistants] = useState(false)
+  const [teamQuery, setTeamQuery] = useState('')
   const selectedTeam = teams.find(team => team.id === selectedTeamId)
   const visibleTeams = selectedTeamId === undefined
     ? teams
@@ -81,7 +82,7 @@ export function TeamPanel({
       {selectedTeam === undefined && <div className={css.sectionHeader}>
         <div>
           <h2 className={css.sectionHeading}>{t('团队')}<span className={css.count}>{teams.length}</span></h2>
-          <p className={css.sectionDescription}>{t('选择 Leader 和成员，共享同一个 Workspace 协作。')}</p>
+          <p className={css.sectionDescription}>{t('Open a team to work, or create one. Assistants share a workspace.')}</p>
         </div>
         <div className={css.sectionHeaderActions}>
           <Button variant="outline" onClick={() => { setManagingAssistants(true) }}>{t('管理助手')}</Button>
@@ -90,22 +91,14 @@ export function TeamPanel({
         </div>
       </div>}
       {selectedTeam === undefined
-        ? visibleTeams.length === 0
-          ? <Empty text={t('还没有团队')} hint={t('先通过右上角“管理助手”创建助手，再选择 Leader 和团队成员。')} />
-          : <div className={css.cardList}>{visibleTeams.map(team => (
-              <TeamCard
-                key={team.id}
-                team={team}
-                catalog={catalog}
-                assistants={assistants}
-                pickWorkspace={pickWorkspace}
-                onChanged={onChanged}
-                onCloned={async teamId => {
-                  openTeam(teamId)
-                  await onChanged()
-                }}
-              />
-            ))}</div>
+        ? (
+            <TeamHome
+              teams={visibleTeams}
+              query={teamQuery}
+              onQuery={setTeamQuery}
+              onOpen={openTeam}
+            />
+          )
         : <TeamWorkbench
           team={selectedTeam}
           catalog={catalog}
@@ -336,17 +329,26 @@ function TeamWorkbench({
   return (
     <div className={css.workbench}>
       <div className={css.workbenchMainPane}>
-        <div className={css.memberTabs} aria-label={t('团队成员')}>
-        {members.map(member => {
+        <div
+          className={css.memberTabsBar}
+          title={t('Click a name to jump to that chat. × hides the column — it does not remove the member.')}
+        >
+        <div className={css.memberTabsScroll} aria-label={t('Open conversations')}>
+        {visibleMembers.map(member => {
           const conversation = conversations.get(member.id)
-          const selected = visibleSlots.includes(member.id)
           return (
             <span key={member.id} className={css.memberTabWrap}>
               <button
                 type="button"
-                className={`${css.memberTab} ${member.role === 'leader' ? '' : css.memberTabWithActions} ${selected ? css.memberTabActive : ''}`}
-                onClick={() => { toggleMember(member.id) }}
-                aria-pressed={selected}
+                className={`${css.memberTab} ${css.memberTabWithActions} ${css.memberTabActive}`}
+                onClick={() => {
+                  document.getElementById(`hive-member-${member.id}`)?.scrollIntoView({
+                    inline: 'nearest',
+                    block: 'nearest',
+                    behavior: 'smooth',
+                  })
+                }}
+                title={t('Jump to {name}’s conversation', { name: member.displayName })}
               >
                 <span className={css.memberAvatar}>{member.displayName.slice(0, 1).toUpperCase()}</span>
                 <span className={css.memberTabName}>{member.displayName}</span>
@@ -359,25 +361,35 @@ function TeamWorkbench({
                       : css.statusIdle
                 }`} />
               </button>
-              {member.role !== 'leader' && (
-                <span className={css.memberTabActions}>
-                  <button
-                    type="button"
-                    className={css.memberTabRemoveAction}
-                    title={t('Remove member {name}', { name: member.displayName })}
-                    aria-label={t('Remove member {name}', { name: member.displayName })}
-                    onClick={() => {
-                      setMemberActionError(undefined)
-                      setMemberToRemove(member)
-                    }}
-                  >
-                    <IconCloseOutlineRegular size={12} />
-                  </button>
-                </span>
-              )}
+              <span className={css.memberTabActions}>
+                <button
+                  type="button"
+                  className={css.memberTabRemoveAction}
+                  title={t('Hide {name}’s column', { name: member.displayName })}
+                  aria-label={t('Hide {name}’s column', { name: member.displayName })}
+                  onClick={() => { toggleMember(member.id) }}
+                >
+                  <IconCloseOutlineRegular size={12} />
+                </button>
+              </span>
             </span>
           )
         })}
+        </div>
+        {members.some(member => !visibleSlots.includes(member.id)) && (
+          <div className={css.memberTabOverflow}>
+            <HiveSelect
+              size="sm"
+              aria-label={t('Show a hidden member')}
+              placeholder={t('Show member')}
+              value=""
+              onChange={slotId => { if (slotId.length > 0) toggleMember(slotId) }}
+              options={members
+                .filter(member => !visibleSlots.includes(member.id))
+                .map(member => ({ value: member.id, label: member.displayName }))}
+            />
+          </div>
+        )}
         <span className={css.manageButtonWrap}>
           <Button
             variant="outline"
@@ -547,6 +559,86 @@ function TeamWorkbench({
 }
 
 
+function TeamHome({
+  teams,
+  query,
+  onQuery,
+  onOpen,
+}: {
+  teams: TeamView[]
+  query: string
+  onQuery: (value: string) => void
+  onOpen: (teamId: string) => void
+}): JSX.Element {
+  const normalized = query.trim().toLocaleLowerCase()
+  const filtered = normalized.length === 0
+    ? teams
+    : teams.filter(team => {
+      const haystack = [
+        team.name,
+        team.workspacePath,
+        ...Object.values(team.members).map(member => member.displayName),
+      ].join(' ').toLocaleLowerCase()
+      return haystack.includes(normalized)
+    })
+  const ordered = [...filtered].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+
+  if (teams.length === 0) {
+    return <Empty text={t('还没有团队')} hint={t('先通过右上角“管理助手”创建助手，再选择 Leader 和团队成员。')} />
+  }
+
+  return (
+    <div className={css.teamHome}>
+      <div className={css.teamHomeLead}>
+        <p className={css.sectionDescription}>
+          {t('Open a team to start. Search when the list grows — recent teams stay on top, and the left rail is the shortcut.')}
+        </p>
+      </div>
+      <input
+        type="search"
+        value={query}
+        onChange={event => { onQuery(event.target.value) }}
+        placeholder={t('Search teams')}
+        aria-label={t('Search teams')}
+        className={css.teamHomeSearch}
+      />
+      {ordered.length === 0
+        ? <Empty text={t('No teams match that search')} />
+        : (
+            <div className={css.teamHomeList}>
+              {ordered.map((team, index) => {
+                const members = Object.values(team.members)
+                const executing = isTeamExecuting(team)
+                return (
+                  <button
+                    key={team.id}
+                    type="button"
+                    className={css.teamHomeRow}
+                    onClick={() => { onOpen(team.id) }}
+                  >
+                    <span className={css.teamHomeRowCopy}>
+                      <strong>{team.name}</strong>
+                      <span>
+                        {t('{count} members', { count: members.length })}
+                        {' · '}
+                        {team.workspacePath || t('No workspace')}
+                      </span>
+                    </span>
+                    <span className={css.teamHomeRowMeta}>
+                      {index === 0 && query.trim().length === 0 && (
+                        <span className={css.teamHomeContinue}>{t('Continue')}</span>
+                      )}
+                      {executing && <span className={`${css.badge} ${css.badgeSuccess ?? ''}`}>{t('任务执行中')}</span>}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+    </div>
+  )
+}
+
 function AddTeamMemberDialog({
   open,
   team,
@@ -562,16 +654,30 @@ function AddTeamMemberDialog({
   onClose: () => void
   onChanged: () => Promise<void>
 }): JSX.Element {
-  const [addingAssistantId, setAddingAssistantId] = useState<string>()
+  const [selected, setSelected] = useState<string[]>([])
+  const [adding, setAdding] = useState(false)
   const [configuringAssistants, setConfiguringAssistants] = useState(false)
   const [error, setError] = useState<string>()
 
-  async function addMember(assistant: AssistantView): Promise<void> {
-    setAddingAssistantId(assistant.id)
+  useEffect(() => {
+    if (open) return
+    setSelected([])
+    setError(undefined)
+  }, [open])
+
+  function toggle(assistantId: string): void {
+    setSelected(current => current.includes(assistantId)
+      ? current.filter(value => value !== assistantId)
+      : [...current, assistantId])
+  }
+
+  async function addSelected(): Promise<void> {
+    if (selected.length === 0 || adding) return
+    setAdding(true)
     try {
-      await callHive('team.addMember', {
+      await callHive('team.addMembers', {
         teamId: team.id,
-        value: { assistantId: assistant.id },
+        assistants: selected.map(assistantId => ({ assistantId })),
       }, team.revision)
       setError(undefined)
       onClose()
@@ -579,12 +685,12 @@ function AddTeamMemberDialog({
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
     } finally {
-      setAddingAssistantId(undefined)
+      setAdding(false)
     }
   }
 
   function close(): void {
-    if (addingAssistantId !== undefined) return
+    if (adding) return
     setConfiguringAssistants(false)
     setError(undefined)
     onClose()
@@ -608,9 +714,15 @@ function AddTeamMemberDialog({
             <Button
               variant="outline"
               size="sm"
-              disabled={addingAssistantId !== undefined}
+              disabled={adding}
               onClick={() => { setConfiguringAssistants(true) }}
             >{t('助手配置')}</Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={adding || selected.length === 0}
+              onClick={() => { void addSelected() }}
+            >{adding ? t('添加中…') : t('Add {count}', { count: selected.length })}</Button>
           </div>
         </div>
         <div className={css.addMemberMenuList}>
@@ -618,17 +730,19 @@ function AddTeamMemberDialog({
             <button
               key={assistant.id}
               type="button"
-              className={css.addMemberOption}
-              disabled={addingAssistantId !== undefined}
-              onClick={() => { void addMember(assistant) }}
+              aria-pressed={selected.includes(assistant.id)}
+              className={`${css.addMemberOption} ${selected.includes(assistant.id) ? css.addMemberOptionSelected : ''}`}
+              disabled={adding}
+              onClick={() => { toggle(assistant.id) }}
             >
+              <span className={css.addMemberCheck}>{selected.includes(assistant.id) ? '✓' : ''}</span>
               <span className={css.addMemberAvatar}>{assistant.name.slice(0, 1).toUpperCase()}</span>
               <span className={css.addMemberCopy}>
                 <strong>{assistant.name}</strong>
                 <span>{assistant.provider} / {assistant.model}</span>
               </span>
               <span className={css.addMemberOptionAction}>
-                {addingAssistantId === assistant.id ? t('添加中…') : <IconPlusOutlineRegular size={14} />}
+                {selected.includes(assistant.id) ? t('Selected') : <IconPlusOutlineRegular size={14} />}
               </span>
             </button>
           ))}
@@ -768,15 +882,15 @@ function CloneTeamDialog({
           </Field>
           <Field label="Workspace">
             <div className={css.workspacePickerRow}>
-              <select
-                required
+              <HiveSelect
                 value={workspaceId}
-                onChange={event => { setWorkspaceId(event.target.value) }}
-                className={css.input}
-              >
-                <option value="">{workspaces.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}</option>
-                {workspaces.map(item => <option key={item.id} value={item.id}>{item.title} — {item.path}</option>)}
-              </select>
+                onChange={setWorkspaceId}
+                placeholder={workspaces.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}
+                options={workspaces.map(item => ({
+                  value: item.id,
+                  label: `${item.title} — ${item.path}`,
+                }))}
+              />
               <Button
                 variant="outline"
                 type="button"
@@ -1301,6 +1415,7 @@ function TeamForm({
   const [query, setQuery] = useState('')
   const [members, setMembers] = useState<DraftMember[]>([])
   const [leaderKey, setLeaderKey] = useState<string>()
+  const [picked, setPicked] = useState<string[]>([])
   const [directMemberChat, setDirectMemberChat] = useState(true)
   const [saving, setSaving] = useState(false)
   const [pickingWorkspace, setPickingWorkspace] = useState(false)
@@ -1345,6 +1460,23 @@ function TeamForm({
     setLeaderKey(current => current ?? member.key)
   }
 
+  function togglePicked(assistantId: string): void {
+    setPicked(current => current.includes(assistantId)
+      ? current.filter(value => value !== assistantId)
+      : [...current, assistantId])
+  }
+
+  function addPicked(): void {
+    if (picked.length === 0) return
+    const added: DraftMember[] = picked.map(assistantId => ({
+      key: crypto.randomUUID(),
+      assistantId,
+    }))
+    setMembers(current => [...current, ...added])
+    setLeaderKey(current => current ?? added[0]?.key)
+    setPicked([])
+  }
+
   function removeMember(key: string): void {
     const remaining = members.filter(member => member.key !== key)
     setMembers(remaining)
@@ -1385,6 +1517,12 @@ function TeamForm({
         <section className={css.assistantPicker}>
           <div className={css.builderSectionHeading}>
             <strong>{t('所有助手')}<span className={css.count}>{assistants.length}</span></strong>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={picked.length === 0}
+              onClick={() => { addPicked() }}
+            >{t('Add {count}', { count: picked.length })}</Button>
           </div>
           <input
             type="search"
@@ -1396,7 +1534,17 @@ function TeamForm({
           />
           <div className={css.assistantPickList}>
             {filteredAssistants.map(assistant => (
-              <div key={assistant.id} className={css.assistantPickRow}>
+              <div
+                key={assistant.id}
+                className={`${css.assistantPickRow} ${picked.includes(assistant.id) ? css.assistantPickRowSelected : ''}`}
+              >
+                <button
+                  type="button"
+                  className={css.assistantPickCheck}
+                  aria-pressed={picked.includes(assistant.id)}
+                  aria-label={t('Select {name}', { name: assistant.name })}
+                  onClick={() => { togglePicked(assistant.id) }}
+                >{picked.includes(assistant.id) ? '✓' : ''}</button>
                 <div className={css.assistantPickAvatar} aria-hidden="true">
                   {assistant.name.slice(0, 1).toLocaleUpperCase()}
                 </div>
@@ -1467,10 +1615,15 @@ function TeamForm({
             </Field>
             <Field label="Workspace">
               <div className={css.workspacePickerRow}>
-                <select required value={workspaceId} onChange={event => { setWorkspaceId(event.target.value) }} className={css.input}>
-                  <option value="">{workspaces.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}</option>
-                  {workspaces.map(item => <option key={item.id} value={item.id}>{item.title} — {item.path}</option>)}
-                </select>
+                <HiveSelect
+                  value={workspaceId}
+                  onChange={setWorkspaceId}
+                  placeholder={workspaces.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}
+                  options={workspaces.map(item => ({
+                    value: item.id,
+                    label: `${item.title} — ${item.path}`,
+                  }))}
+                />
                 <Button
                   variant="outline"
                   type="button"
@@ -1598,15 +1751,15 @@ function ImportTeamForm({
       <label className={css.field}>
         <span className={css.label}>{t('Workspace')}</span>
         <div className={css.workspacePickerRow}>
-          <select
-            required
+          <HiveSelect
             value={workspaceId}
-            onChange={event => { setWorkspaceId(event.target.value) }}
-            className={css.input}
-          >
-            <option value="">{options.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}</option>
-            {options.map(item => <option key={item.id} value={item.id}>{item.title} — {item.path}</option>)}
-          </select>
+            onChange={setWorkspaceId}
+            placeholder={options.length === 0 ? t('暂无 Workspace') : t('请选择 Workspace')}
+            options={options.map(item => ({
+              value: item.id,
+              label: `${item.title} — ${item.path}`,
+            }))}
+          />
           <Button variant="outline" type="button" disabled={picking || saving} onClick={() => { void chooseWorkspace() }}>
             {picking ? t('选择中…') : t('选择文件夹')}
           </Button>

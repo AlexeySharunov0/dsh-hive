@@ -125,6 +125,9 @@ export function HiveOverlay({
   openSession: (sessionId: string) => void
 }): JSX.Element | null {
   const [navigatorOpen, setNavigatorOpen] = useState(readNavigatorOpen)
+  const desktopChrome = typeof navigator !== 'undefined'
+    && /Electron|DeepSeek Harness/i.test(navigator.userAgent)
+  const macChrome = desktopChrome && typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent)
   const { visible, createTeamRequest, selectedTeamId } = useHiveUi()
   useEffect(() => {
     // While the overlay is closed, approvals and questions belong to the native chat.
@@ -140,7 +143,10 @@ export function HiveOverlay({
   if (!visible) return null
 
   return (
-    <section className={`${css.fullscreenWorkbench} ${navigatorOpen ? '' : css.fullscreenWorkbenchWide}`} aria-label={t('Agent 团队工作台')}>
+    <section
+      className={`${css.fullscreenWorkbench} ${navigatorOpen ? '' : css.fullscreenWorkbenchWide} ${desktopChrome ? css.desktopChrome : ''} ${macChrome ? css.macChrome : ''}`}
+      aria-label={t('Agent 团队工作台')}
+    >
       {navigatorOpen && <aside className={css.teamNavigator} aria-label={t('团队列表')}>
         <div className={css.teamNavigatorHeader}>
           <button
@@ -184,9 +190,35 @@ export function HiveOverlay({
         <div className={css.teamNavigatorFooter}>
           <span>{t('{count} teams', { count: teams.length })}</span>
         </div>
+        <button
+          type="button"
+          className={css.navigatorCollapse}
+          onClick={() => {
+            setNavigatorOpen(false)
+            storeNavigatorOpen(false)
+          }}
+          aria-label={t('Hide the team list')}
+          title={t('Hide the team list')}
+        >
+          <IconChevronLeftOutlineMedium size={16} />
+        </button>
       </aside>}
 
       <div className={css.fullscreenWorkbenchMain}>
+        {!navigatorOpen && (
+          <button
+            type="button"
+            className={css.navigatorExpand}
+            onClick={() => {
+              setNavigatorOpen(true)
+              storeNavigatorOpen(true)
+            }}
+            aria-label={t('Show the team list')}
+            title={t('Show the team list')}
+          >
+            <IconChevronRightOutlineMedium size={16} />
+          </button>
+        )}
         <header className={css.shellHeader}>
           <div className={css.headerCopy}>
             <div className={css.shellTitleRow}>
@@ -198,21 +230,6 @@ export function HiveOverlay({
             <p className={css.subtitle} title={headerSubtitle}>{headerSubtitle}</p>
           </div>
           <div className={css.shellHeaderActions}>
-            <button
-              type="button"
-              className={css.iconButton}
-              onClick={() => {
-                const next = !navigatorOpen
-                setNavigatorOpen(next)
-                storeNavigatorOpen(next)
-              }}
-              aria-label={navigatorOpen ? t('Hide the team list') : t('Show the team list')}
-              title={navigatorOpen ? t('Hide the team list') : t('Show the team list')}
-            >
-              {navigatorOpen
-                ? <IconChevronLeftOutlineMedium size={16} />
-                : <IconChevronRightOutlineMedium size={16} />}
-            </button>
             <button type="button" className={css.iconButton} onClick={closeHive} aria-label={t('关闭工作台')}>
               <IconCloseOutlineRegular size={16} />
             </button>

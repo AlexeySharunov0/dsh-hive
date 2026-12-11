@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Button, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconPlusOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {
   HealthReportView,
   TeamTaskView,
@@ -9,6 +9,7 @@ import type {
 import { callHive } from '../api.js'
 import { t } from '../i18n/index.js'
 import { taskStatusLabel } from '../labels.js'
+import { HiveSelect } from '../shared.js'
 import css from './Inspector.module.css'
 
 export type InspectorTab = 'tasks' | 'timeline' | 'usage' | 'memory' | 'health'
@@ -58,6 +59,8 @@ export function WorkbenchInspector({
   const [height, setHeight] = useState(readInspectorHeight)
   const waiting = snapshot?.tasks.filter(task => task.approval === 'pending').length ?? 0
   const blocked = snapshot?.tasks.filter(task => task.status === 'blocked' && task.approval !== 'pending').length ?? 0
+  const fights = snapshot?.tasks.filter(task => task.dispute !== undefined
+    && ['open', 'challenged', 'rebutted', 'escalated'].includes(task.dispute.status)).length ?? 0
 
   function startResize(event: React.PointerEvent<HTMLDivElement>): void {
     if (collapsed) return
@@ -105,27 +108,29 @@ export function WorkbenchInspector({
       <header className={css.inspectorHeader}>
         <div className={css.tabs} role="tablist" aria-label={t('Team inspector')}>
           {TAB_ORDER.map(item => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              className={`${css.tab} ${tab === item.id ? css.tabActive : ''}`}
-              onClick={() => { setTab(item.id); setCollapsed(false) }}
-            >
-              {t(tabLabel(item.id))}
-              {item.id === 'tasks' && waiting > 0 && <span className={css.tabBadge}>{waiting}</span>}
-              {item.id === 'tasks' && waiting === 0 && blocked > 0 && <span className={css.tabDot} />}
-            </button>
+            <Tooltip key={item.id} label={t(tabHint(item.id))} side="top" delayMs={350}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                className={`${css.tab} ${tab === item.id ? css.tabActive : ''}`}
+                onClick={() => { setTab(item.id); setCollapsed(false) }}
+              >
+                {t(tabLabel(item.id))}
+                {item.id === 'tasks' && waiting > 0 && <span className={css.tabBadge}>{waiting}</span>}
+                {item.id === 'tasks' && waiting === 0 && (blocked > 0 || fights > 0) && <span className={css.tabDot} />}
+              </button>
+            </Tooltip>
           ))}
         </div>
         <button
           type="button"
           className={css.collapseButton}
           aria-label={collapsed ? t('Expand inspector') : t('Collapse inspector')}
+          title={collapsed ? t('Expand inspector') : t('Collapse inspector')}
           onClick={() => { setCollapsed(value => !value) }}
         >
-          {collapsed ? '▴' : '▾'}
+          <span className={`${css.collapseChevron} ${collapsed ? css.collapseChevronUp : ''}`} aria-hidden="true" />
         </button>
       </header>
       {!collapsed && (
@@ -151,6 +156,16 @@ function tabLabel(tab: InspectorTab): string {
   }
 }
 
+function tabHint(tab: InspectorTab): string {
+  switch (tab) {
+    case 'tasks': return 'Work the team is doing. Approve gated tasks and settle fights here.'
+    case 'timeline': return 'What just happened on this team, newest first.'
+    case 'usage': return 'Tokens each member spent, so you can see who is burning context.'
+    case 'memory': return 'Shared notes the whole team can read on the next turn.'
+    case 'health': return 'Whether Hive can reach Harness, models, and the workspace.'
+  }
+}
+
 function TasksPanel({
   team,
   snapshot,
@@ -163,11 +178,18 @@ function TasksPanel({
   const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
+  const [filter, setFilter] = useState<'all' | 'needsYou' | 'active' | 'done'>('all')
   const tasks = snapshot?.tasks ?? []
   const active = tasks.filter(task => ['pending', 'assigned', 'running', 'review'].includes(task.status))
   const waiting = tasks.filter(task => task.approval === 'pending')
   const blocked = tasks.filter(task => task.status === 'blocked' && task.approval !== 'pending')
   const done = tasks.filter(task => ['completed', 'failed', 'cancelled'].includes(task.status))
+  const needsYou = tasks.filter(task =>
+    task.approval === 'pending' || task.dispute?.status === 'escalated')
+  const showWaiting = filter === 'all' || filter === 'needsYou'
+  const showBlocked = filter === 'all' || filter === 'needsYou' || filter === 'active'
+  const showActive = filter === 'all' || filter === 'active'
+  const showDone = filter === 'all' || filter === 'done'
 
   async function cancelTask(task: TeamTaskView): Promise<void> {
     setBusy(task.id)
@@ -195,16 +217,45 @@ function TasksPanel({
     }
   }
 
+  async function decideDispute(
+    task: TeamTaskView,
+    decision: 'accept' | 'reject' | 'cancel',
+  ): Promise<void> {
+    setBusy(task.id)
+    try {
+      await callHive('team.dispute.decide', { teamId: team.id, taskId: task.id, decision })
+      setError(undefined)
+      await onReload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
   return (
     <div className={css.panel}>
       <div className={css.panelToolbar}>
-        <span className={css.panelHint}>
-          {t('{active} active · {waiting} waiting · {done} done', {
-            active: active.length + blocked.length,
-            waiting: waiting.length,
-            done: done.length,
-          })}
-        </span>
+        <div className={css.taskFilters} role="tablist" aria-label={t('Filter tasks')}>
+          {([
+            ['all', t('All'), tasks.length],
+            ['needsYou', t('Needs you'), needsYou.length],
+            ['active', t('In progress'), active.length + blocked.length],
+            ['done', t('Finished'), done.length],
+          ] as const).map(([id, label, count]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={filter === id}
+              className={`${css.taskFilter} ${filter === id ? css.taskFilterActive : ''}`}
+              onClick={() => { setFilter(id) }}
+            >
+              {label}
+              <span className={css.taskFilterCount}>{count}</span>
+            </button>
+          ))}
+        </div>
         <Button variant="outline" size="sm" onClick={() => { setCreating(value => !value) }}>
           <IconPlusOutlineRegular size={14} />
           {t('New task')}
@@ -220,21 +271,49 @@ function TasksPanel({
         />
       )}
       <div className={css.taskGroups}>
-        {waiting.length > 0 && (
+        {showWaiting && waiting.length > 0 && (
           <TaskGroup title={t('Waiting for approval')} tone="warning" tasks={waiting} team={team} {...(busy === undefined ? {} : { busy })} onDecide={decide} />
         )}
-        {blocked.length > 0 && (
-          <TaskGroup title={t('Blocked')} tone="muted" tasks={blocked} team={team} {...(busy === undefined ? {} : { busy })} onCancel={cancelTask} />
+        {showBlocked && blocked.length > 0 && (
+          <TaskGroup
+            title={t('Blocked')}
+            tone="muted"
+            tasks={blocked}
+            team={team}
+            {...(busy === undefined ? {} : { busy })}
+            onCancel={cancelTask}
+            onDisputeDecide={decideDispute}
+          />
         )}
-        {active.length > 0 && (
-          <TaskGroup title={t('In progress')} tone="active" tasks={active} team={team} {...(busy === undefined ? {} : { busy })} onCancel={cancelTask} />
+        {showActive && active.length > 0 && (
+          <TaskGroup
+            title={t('In progress')}
+            tone="active"
+            tasks={active}
+            team={team}
+            {...(busy === undefined ? {} : { busy })}
+            onCancel={cancelTask}
+            onDisputeDecide={decideDispute}
+          />
         )}
-        {done.length > 0 && (
+        {showDone && done.length > 0 && (
           <TaskGroup title={t('Finished')} tone="muted" tasks={done} team={team} />
         )}
         {tasks.length === 0 && !creating && (
-          <p className={css.empty}>{t('No tasks yet. The Leader creates them, or add one yourself.')}</p>
+          <div className={css.taskEmpty}>
+            <p className={css.empty}>{t('No tasks yet. Type the work into the leader chat, or add one here.')}</p>
+            <Button variant="outline" size="sm" onClick={() => { setCreating(true) }}>
+              <IconPlusOutlineRegular size={14} />
+              {t('New task')}
+            </Button>
+          </div>
         )}
+        {tasks.length > 0
+          && ((filter === 'needsYou' && needsYou.length === 0)
+            || (filter === 'active' && active.length + blocked.length === 0)
+            || (filter === 'done' && done.length === 0)) && (
+            <p className={css.empty}>{t('Nothing in this view.')}</p>
+          )}
       </div>
     </div>
   )
@@ -248,6 +327,7 @@ function TaskGroup({
   busy,
   onDecide,
   onCancel,
+  onDisputeDecide,
 }: {
   title: string
   tone: 'warning' | 'active' | 'muted'
@@ -256,7 +336,9 @@ function TaskGroup({
   busy?: string
   onDecide?: (task: TeamTaskView, decision: 'approve' | 'reject') => Promise<void>
   onCancel?: (task: TeamTaskView) => Promise<void>
+  onDisputeDecide?: (task: TeamTaskView, decision: 'accept' | 'reject' | 'cancel') => Promise<void>
 }): JSX.Element {
+  const [openId, setOpenId] = useState<string>()
   return (
     <section className={css.taskGroup}>
       <h4 className={`${css.groupTitle} ${tone === 'warning' ? css.groupWarning : ''}`}>
@@ -264,22 +346,65 @@ function TaskGroup({
         <span className={css.groupCount}>{tasks.length}</span>
       </h4>
       <ul className={css.taskList}>
-        {tasks.map(task => (
-          <li key={task.id} className={css.taskRow}>
-            <div className={css.taskMain}>
-              <span className={css.taskTitle} title={task.description || task.title}>{task.title}</span>
+        {tasks.map(task => {
+          const dispute = task.dispute
+          const escalated = dispute?.status === 'escalated'
+          const open = openId === task.id
+          const owner = ownerName(team, task.ownerSlotId)
+          return (
+          <li key={task.id} className={`${css.taskRow} ${open ? css.taskRowOpen : ''}`}>
+            <span className={`${css.taskAccent} ${
+              tone === 'warning' ? css.taskAccentWaiting
+                : tone === 'active' ? css.taskAccentActive : css.taskAccentDone
+            }`} />
+            <button
+              type="button"
+              className={css.taskMain}
+              onClick={() => { setOpenId(current => current === task.id ? undefined : task.id) }}
+              aria-expanded={open}
+            >
+              <span className={css.taskTitleRow}>
+                <span className={css.taskTitle} title={task.description || task.title}>{task.title}</span>
+                <span className={css.taskChip}>{taskStatusLabel(task.status)}</span>
+              </span>
               <span className={css.taskMeta}>
-                {ownerName(team, task.ownerSlotId) ?? t('Unassigned')}
-                <span className={css.dot}>·</span>
-                {taskStatusLabel(task.status)}
+                <span className={css.taskOwnerMark} aria-hidden="true">
+                  {(owner ?? '?').slice(0, 1).toUpperCase()}
+                </span>
+                {owner ?? t('Unassigned')}
                 {task.blockedBy.length > 0 && (
                   <>
                     <span className={css.dot}>·</span>
                     {t('blocked by {count}', { count: task.blockedBy.length })}
                   </>
                 )}
+                {dispute !== undefined && dispute.status !== 'withdrawn' && (
+                  <>
+                    <span className={css.dot}>·</span>
+                    {disputeTurnLabel(dispute.whoseTurn, dispute.round, dispute.maxRounds)}
+                  </>
+                )}
               </span>
-            </div>
+              {open && task.description !== undefined && task.description.trim().length > 0 && (
+                <span className={css.taskDescription}>{task.description}</span>
+              )}
+              {dispute !== undefined && dispute.status !== 'withdrawn' && dispute.claims.length > 0 && (
+                <span className={css.disputeClaims}>
+                  {dispute.claims.map(claim => (
+                    <span key={claim.id} className={css.disputeClaim}>
+                      <span className={css.disputeSeverity}>{claim.severity}</span>
+                      {claim.lens !== undefined && <span className={css.disputeLens}>{claim.lens}</span>}
+                      <span className={css.disputeClaimText} title={claim.evidence}>{claim.claim}</span>
+                      {claim.stance !== undefined && <span className={css.disputeTag}>{claim.stance}</span>}
+                      {claim.refutation !== undefined && <span className={css.disputeTag}>{claim.refutation}</span>}
+                    </span>
+                  ))}
+                </span>
+              )}
+              {escalated && dispute.escalationReason !== undefined && (
+                <span className={css.disputeReason}>{dispute.escalationReason}</span>
+              )}
+            </button>
             {task.approval === 'pending' && onDecide !== undefined && (
               <div className={css.taskActions}>
                 <button
@@ -296,7 +421,30 @@ function TaskGroup({
                 >{t('Approve')}</button>
               </div>
             )}
+            {escalated && onDisputeDecide !== undefined && (
+              <div className={css.taskActions}>
+                <button
+                  type="button"
+                  className={css.rejectButton}
+                  disabled={busy === task.id}
+                  onClick={() => { void onDisputeDecide(task, 'cancel') }}
+                >{t('Cancel')}</button>
+                <button
+                  type="button"
+                  className={css.rejectButton}
+                  disabled={busy === task.id}
+                  onClick={() => { void onDisputeDecide(task, 'reject') }}
+                >{t('Send back')}</button>
+                <button
+                  type="button"
+                  className={css.approveButton}
+                  disabled={busy === task.id}
+                  onClick={() => { void onDisputeDecide(task, 'accept') }}
+                >{t('Accept')}</button>
+              </div>
+            )}
             {task.approval !== 'pending'
+              && !escalated
               && onCancel !== undefined
               && task.status !== 'completed'
               && task.status !== 'failed'
@@ -311,10 +459,25 @@ function TaskGroup({
                 </div>
               )}
           </li>
-        ))}
+          )
+        })}
       </ul>
     </section>
   )
+}
+
+function disputeTurnLabel(
+  turn: 'critic' | 'author' | 'refuter' | 'judge' | 'user' | 'none',
+  round: number,
+  maxRounds: number,
+): string {
+  const waiting = turn === 'critic' ? t('waiting on critic')
+    : turn === 'author' ? t('waiting on author')
+      : turn === 'refuter' ? t('waiting on refuter')
+        : turn === 'judge' ? t('waiting on judge')
+          : turn === 'user' ? t('waiting on you')
+            : t('closed')
+  return `${t('Round {round}/{max}', { round, max: maxRounds })} · ${waiting}`
 }
 
 function TaskForm({
@@ -373,25 +536,21 @@ function TaskForm({
         className={css.textarea}
       />
       <div className={css.formRow}>
-        <select value={ownerSlotId} onChange={event => { setOwnerSlotId(event.target.value) }} className={css.select}>
-          <option value="">{t('Unassigned')}</option>
-          {Object.values(team.members).map(member => (
-            <option key={member.id} value={member.id}>{member.displayName}</option>
-          ))}
-        </select>
-        <select
-          multiple
-          value={dependencies}
-          onChange={event => {
-            setDependencies(Array.from(event.target.selectedOptions, option => option.value))
-          }}
-          className={css.select}
-          aria-label={t('Depends on')}
-        >
-          {tasks.filter(task => task.status !== 'cancelled').map(task => (
-            <option key={task.id} value={task.id}>{task.title}</option>
-          ))}
-        </select>
+        <div className={css.selectWrap}>
+          <HiveSelect
+            size="sm"
+            value={ownerSlotId}
+            onChange={setOwnerSlotId}
+            placeholder={t('Unassigned')}
+            options={[
+              { value: '', label: t('Unassigned') },
+              ...Object.values(team.members).map(member => ({
+                value: member.id,
+                label: member.displayName,
+              })),
+            ]}
+          />
+        </div>
         <label className={css.checkbox}>
           <input
             type="checkbox"
@@ -401,6 +560,29 @@ function TaskForm({
           {t('Ask me before it starts')}
         </label>
       </div>
+      {tasks.some(task => task.status !== 'cancelled') && (
+        <div className={css.depChips} role="group" aria-label={t('Depends on')}>
+          <span className={css.depLabel}>{t('Depends on')}</span>
+          {tasks.filter(task => task.status !== 'cancelled').map(task => {
+            const on = dependencies.includes(task.id)
+            return (
+              <button
+                key={task.id}
+                type="button"
+                className={`${css.depChip} ${on ? css.depChipOn : ''}`}
+                aria-pressed={on}
+                onClick={() => {
+                  setDependencies(current => on
+                    ? current.filter(id => id !== task.id)
+                    : [...current, task.id])
+                }}
+              >
+                {task.title}
+              </button>
+            )
+          })}
+        </div>
+      )}
       {error && <div role="alert" className={css.error}>{error}</div>}
       <div className={css.formActions}>
         <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>{t('Cancel')}</Button>

@@ -24,7 +24,7 @@ import css from '../Hive.module.css'
 import { shouldSubmitComposer } from '../keyboard.js'
 import { permissionLabel } from '../labels.js'
 import { defaultReasoningLabel, useModelCapabilities } from '../model-reasoning.js'
-import { AnimatedModal, Empty, Field, MARKDOWN_LABELS } from '../shared.js'
+import { AnimatedModal, Empty, Field, HiveSelect, MARKDOWN_LABELS } from '../shared.js'
 import { ConversationNodeView } from '../workbench/ConversationColumn.js'
 import { PendingInteractionCard } from '../workbench/PendingInteractionCard.js'
 import conversationCss from '../workbench/ConversationColumn.module.css'
@@ -458,31 +458,26 @@ function AssistantBuilderConversation({ catalog }: { catalog: CatalogView | unde
           <span>{runtimeLabel}</span>
         </span>
         <div className={css.assistantBuilderModelControls}>
-          <select
+          <HiveSelect
+            size="sm"
             value={modelSelection}
-            onChange={event => {
-              const [provider, model] = JSON.parse(event.target.value) as [string, string]
+            onChange={value => {
+              const [provider, model] = JSON.parse(value) as [string, string]
               setSelectedProvider(provider)
               setSelectedModel(model)
               setModelSelectionDirty(true)
             }}
-            className={css.assistantBuilderModelSelect}
+            className={css.assistantBuilderModelSelect ?? ''}
             aria-label={t('小助手模型目录')}
             disabled={loading || running || applyingModel}
-          >
-            {providers.map(provider => (
-              <optgroup key={provider.id} label={provider.name}>
-                {(catalog?.models[provider.id] ?? []).map(model => (
-                  <option
-                    key={`${provider.id}/${model.id}`}
-                    value={JSON.stringify([provider.id, model.id])}
-                  >
-                    {model.name === model.id ? model.id : `${model.name}（${model.id}）`}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+            options={providers.flatMap(provider =>
+              (catalog?.models[provider.id] ?? []).map(model => ({
+                value: JSON.stringify([provider.id, model.id]),
+                label: model.name === model.id ? model.id : `${model.name}（${model.id}）`,
+                group: provider.name,
+              })),
+            )}
+          />
           <Button
             variant="outline"
             size="sm"
@@ -925,77 +920,81 @@ function AssistantForm({
         <Field label={t('名称')}><input required value={name} onChange={event => { setName(event.target.value) }} className={css.input} /></Field>
         <Field label={t('说明')}><input value={description} onChange={event => { setDescription(event.target.value) }} className={css.input} /></Field>
         <Field label="Provider">
-          <select required value={provider} onChange={event => { setProvider(event.target.value) }} className={css.input}>
-            <option value="">{t('请选择')}</option>
-            {providers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+          <HiveSelect
+            value={provider}
+            onChange={setProvider}
+            placeholder={t('请选择')}
+            options={providers.map(item => ({ value: item.id, label: item.name }))}
+          />
         </Field>
         <Field label={t('Model ({count} available)', { count: models.length })}>
-          <select required value={modelChoice} onChange={event => { setModelChoice(event.target.value) }} className={css.input}>
-            <option value="" disabled>{t('请选择')}</option>
-            {models.map(item => (
-              <option key={item.id} value={item.id}>
-                {item.name === item.id ? item.id : `${item.name}（${item.id}）`}
-              </option>
-            ))}
-          </select>
+          <HiveSelect
+            value={modelChoice}
+            onChange={setModelChoice}
+            placeholder={t('请选择')}
+            options={models.map(item => ({
+              value: item.id,
+              label: item.name === item.id ? item.id : `${item.name}（${item.id}）`,
+            }))}
+          />
         </Field>
         {modelCapabilities.value?.reasoning !== undefined && modelCapabilities.value.reasoning.efforts.length > 0 && (
           <Field label={t('思考模式')}>
-            <select
+            <HiveSelect
               value={reasoningEffort}
-              onChange={event => { setReasoningEffort(event.target.value) }}
-              className={css.input}
-              aria-describedby={`${formId}-reasoning-hint`}
-            >
-              <option value="">{defaultReasoningLabel(modelCapabilities.value)}</option>
-              {modelCapabilities.value.reasoning.efforts.map(effort => (
-                <option key={effort.id} value={effort.id}>
-                  {effort.name === effort.id ? effort.name : `${effort.name}（${effort.id}）`}
-                </option>
-              ))}
-            </select>
+              onChange={setReasoningEffort}
+              aria-label={t('思考模式')}
+              options={[
+                { value: '', label: defaultReasoningLabel(modelCapabilities.value) },
+                ...modelCapabilities.value.reasoning.efforts.map(effort => ({
+                  value: effort.id,
+                  label: effort.name === effort.id ? effort.name : `${effort.name}（${effort.id}）`,
+                })),
+              ]}
+            />
             <span id={`${formId}-reasoning-hint`} className={css.hint}>{t('由当前 Provider 和模型决定可用档位。')}</span>
           </Field>
         )}
         {modelCapabilities.error && <span className={conversationCss.composerError}>{modelCapabilities.error}</span>}
         <Field label={t('Fallback model (optional)')}>
           <div className={css.fieldRow}>
-            <select
+            <HiveSelect
               value={fallbackProvider}
-              onChange={event => { setFallbackProvider(event.target.value); setFallbackModel('') }}
-              className={css.input}
+              onChange={value => { setFallbackProvider(value); setFallbackModel('') }}
               aria-label={t('Fallback provider')}
-            >
-              <option value="">{t('None')}</option>
-              {providers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-            <select
+              placeholder={t('None')}
+              options={[
+                { value: '', label: t('None') },
+                ...providers.map(item => ({ value: item.id, label: item.name })),
+              ]}
+            />
+            <HiveSelect
               value={fallbackModel}
-              onChange={event => { setFallbackModel(event.target.value) }}
-              className={css.input}
+              onChange={setFallbackModel}
               aria-label={t('Fallback model')}
               disabled={fallbackProvider === ''}
-            >
-              <option value="">{t('Select a model')}</option>
-              {fallbackModels.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
+              placeholder={t('Select a model')}
+              options={fallbackModels.map(item => ({ value: item.id, label: item.name }))}
+            />
           </div>
           <span className={css.hint}>{t('Used when the primary model is not available in this profile.')}</span>
         </Field>
         <Field label="Agent Preset">
-          <select required value={agentPresetId} onChange={event => { setAgentPresetId(event.target.value) }} className={css.input}>
-            {presets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+          <HiveSelect
+            value={agentPresetId}
+            onChange={setAgentPresetId}
+            options={presets.map(item => ({ value: item.id, label: item.name }))}
+          />
         </Field>
         <Field label={t('权限预设')}>
-          <select required value={permissionPresetId} onChange={event => { setPermissionPresetId(event.target.value) }} className={css.input}>
-            {permissions.map(item => (
-              <option key={item.value} value={item.value}>
-                {permissionLabel(item.value, item.name)}
-              </option>
-            ))}
-          </select>
+          <HiveSelect
+            value={permissionPresetId}
+            onChange={setPermissionPresetId}
+            options={permissions.map(item => ({
+              value: item.value,
+              label: permissionLabel(item.value, item.name),
+            }))}
+          />
         </Field>
         <Field label={t('助手规则（可选）')} className={css.fullWidth ?? ''}>
           <textarea

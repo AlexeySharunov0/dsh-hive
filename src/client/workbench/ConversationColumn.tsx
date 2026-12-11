@@ -8,7 +8,7 @@ import {
   MarkdownText,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import { MARKDOWN_LABELS } from '../shared.js'
+import { HiveSelect, MARKDOWN_LABELS } from '../shared.js'
 import type {
   CatalogView,
   ConversationNode,
@@ -387,6 +387,7 @@ export function ConversationColumn({
 
   return (
     <section
+      id={`hive-member-${member.id}`}
       className={`${css.conversationColumn} ${expanded ? css.conversationColumnExpanded : ''}`}
       aria-label={t('{name} conversation', { name: member.displayName })}
       role={expanded ? 'dialog' : undefined}
@@ -694,36 +695,34 @@ export function ConversationColumn({
               <div ref={controlsMenuRef} className={css.modelMenu} role="dialog" aria-label={t('Model settings')}>
                 <label className={css.modelField}>
                   <span>{t('权限预设')}</span>
-                  <select
-                    className={css.modelSelect}
+                  <HiveSelect
+                    size="sm"
                     value={permissionPresetId}
                     disabled={changingPermission || permissionPresets.length === 0}
-                    onChange={event => { void changePermission(event.target.value) }}
-                  >
-                    {permissionPresets.map(permission => (
-                      <option key={permission.value} value={permission.value}>
-                        {permissionLabel(permission.value, permission.name)}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={value => { void changePermission(value) }}
+                    options={permissionPresets.map(permission => ({
+                      value: permission.value,
+                      label: permissionLabel(permission.value, permission.name),
+                    }))}
+                  />
                 </label>
                 {modelCapabilities.value?.reasoning !== undefined
                   && modelCapabilities.value.reasoning.efforts.length > 0 && (
                     <label className={css.modelField}>
                       <span>{t('思考模式')}</span>
-                      <select
-                        className={css.modelSelect}
+                      <HiveSelect
+                        size="sm"
                         value={reasoningEffort}
                         disabled={changingReasoning}
-                        onChange={event => { void changeReasoning(event.target.value) }}
-                      >
-                        <option value="">{defaultReasoningLabel(modelCapabilities.value)}</option>
-                        {modelCapabilities.value.reasoning.efforts.map(effort => (
-                          <option key={effort.id} value={effort.id}>
-                            {reasoningEffortLabel(modelCapabilities.value, effort.id)}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={value => { void changeReasoning(value) }}
+                        options={[
+                          { value: '', label: defaultReasoningLabel(modelCapabilities.value) },
+                          ...modelCapabilities.value.reasoning.efforts.map(effort => ({
+                            value: effort.id,
+                            label: reasoningEffortLabel(modelCapabilities.value, effort.id),
+                          })),
+                        ]}
+                      />
                     </label>
                   )}
               </div>
