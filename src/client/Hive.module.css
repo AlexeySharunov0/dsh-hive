@@ -3361,10 +3361,11 @@ select.input {
 }
 
 
-/* Cover the host chrome so Hive is the full product surface. Traffic lights
-   on macOS sit over the navigator header, so that header keeps a left inset. */
+/* Stay inside the overlay slot. Pulling Hive up by the titlebar height hid
+   the workbench header under the host chrome. On Mac the traffic lights sit
+   over the left header, so that header keeps a left inset. */
 .fullscreenWorkbench.desktopChrome {
-  top: calc(-1 * var(--dsh-windows-titlebar-height, 36px));
+  top: 0;
 }
 
 .fullscreenWorkbench.macChrome .teamNavigatorHeader {

@@ -96,7 +96,7 @@ If you prefer to run the steps yourself:
 ```bash
 npm install
 npm pack
-npx @deepseek-ai/dsh plugin --profile web add ./dsh-hive-0.2.1.tgz
+npx @deepseek-ai/dsh plugin --profile web add ./dsh-hive-0.2.2.tgz
 npx @deepseek-ai/dsh web
 ```
 

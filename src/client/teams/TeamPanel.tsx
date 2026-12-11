@@ -82,7 +82,7 @@ export function TeamPanel({
       {selectedTeam === undefined && <div className={css.sectionHeader}>
         <div>
           <h2 className={css.sectionHeading}>{t('团队')}<span className={css.count}>{teams.length}</span></h2>
-          <p className={css.sectionDescription}>{t('Open a team to work, or create one. Assistants share a workspace.')}</p>
+          <p className={css.sectionDescription}>{t('Open a team to work, or create one. Search when the list grows.')}</p>
         </div>
         <div className={css.sectionHeaderActions}>
           <Button variant="outline" onClick={() => { setManagingAssistants(true) }}>{t('管理助手')}</Button>
@@ -589,11 +589,6 @@ function TeamHome({
 
   return (
     <div className={css.teamHome}>
-      <div className={css.teamHomeLead}>
-        <p className={css.sectionDescription}>
-          {t('Open a team to start. Search when the list grows — recent teams stay on top, and the left rail is the shortcut.')}
-        </p>
-      </div>
       <input
         type="search"
         value={query}

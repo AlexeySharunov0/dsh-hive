@@ -1,6 +1,6 @@
 {
   "name": "dsh-hive",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Hive: independent agent teams with a shared workspace for DeepSeek Harness",
   "repository": {
     "type": "git",

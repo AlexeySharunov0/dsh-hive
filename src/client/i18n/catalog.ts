@@ -481,9 +481,9 @@ export const catalog: Record<string, Translation> = {
     zh: '打开一个团队开始工作。列表变长时用搜索；最近的团队在最上，左侧栏是快捷入口。',
     ru: 'Откройте команду, чтобы начать. Если список длинный — ищите; недавние сверху, слева остаётся ярлык.',
   },
-  'Open a team to work, or create one. Assistants share a workspace.': {
-    zh: '打开团队开始工作，或新建一个。助手共享同一个 Workspace。',
-    ru: 'Откройте команду или создайте новую. Помощники делят одну рабочую папку.',
+  'Open a team to work, or create one. Search when the list grows.': {
+    zh: '打开团队开始工作，或新建一个。列表变长时用搜索。',
+    ru: 'Откройте команду или создайте новую. Если список длинный — ищите.',
   },
   'Search teams': { zh: '搜索团队', ru: 'Искать команды' },
   'No teams match that search': { zh: '没有匹配的团队', ru: 'Нет команд по этому запросу' },
