@@ -2,6 +2,7 @@ import type { z } from 'zod'
 import type {
   assistantSnapshotSchema,
   addTeamMemberInputSchema,
+  addTeamMembersInputSchema,
   assistantTemplateSchema,
   cloneTeamInputSchema,
   createAssistantInputSchema,
@@ -32,6 +33,7 @@ export type TeamMessage = z.infer<typeof teamMessageSchema>
 export type TeamActivity = z.infer<typeof teamActivitySchema>
 export type CreateTeamMemberInput = z.infer<typeof createTeamMemberInputSchema>
 export type AddTeamMemberInput = z.infer<typeof addTeamMemberInputSchema>
+export type AddTeamMembersInput = z.infer<typeof addTeamMembersInputSchema>
 export type CreateTeamDraftInput = z.infer<typeof createTeamDraftInputSchema>
 export type CloneTeamInput = z.infer<typeof cloneTeamInputSchema>
 

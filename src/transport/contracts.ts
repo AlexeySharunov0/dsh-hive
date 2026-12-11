@@ -40,6 +40,7 @@ export const HIVE_METHODS = [
   'team.clone',
   'team.start',
   'team.addMember',
+  'team.addMembers',
   'team.removeMember',
   'team.changeLeader',
   'team.reset',
@@ -60,6 +61,7 @@ export const HIVE_METHODS = [
   'team.task.create',
   'team.task.decide',
   'team.task.cancel',
+  'team.dispute.decide',
   'team.workspace.read',
   'team.memory.set',
   'team.templates',
@@ -231,6 +233,33 @@ export interface MemberConversationView {
   }
 }
 
+export interface TeamTaskDisputeClaimView {
+  id: string
+  criticSlotId: string
+  lens?: 'correctness' | 'tests' | 'security'
+  severity: 'block' | 'change' | 'nit'
+  claim: string
+  evidence: string
+  why: string
+  check: string
+  decision?: 'accept' | 'rebut' | 'amend'
+  stance?: 'stand' | 'withdraw'
+  refutation?: 'stands' | 'refuted' | 'void'
+}
+
+export interface TeamTaskDisputeView {
+  id: string
+  status: 'open' | 'challenged' | 'rebutted' | 'verdict' | 'escalated' | 'withdrawn'
+  round: number
+  maxRounds: number
+  whoseTurn: 'critic' | 'author' | 'refuter' | 'judge' | 'user' | 'none'
+  whoseTurnSlotIds: string[]
+  criticLenses: Array<{ slotId: string; lens: 'correctness' | 'tests' | 'security' }>
+  escalationReason?: string
+  userDecision?: 'accept' | 'reject' | 'cancel'
+  claims: TeamTaskDisputeClaimView[]
+}
+
 export interface TeamTaskView {
   id: string
   title: string
@@ -247,6 +276,7 @@ export interface TeamTaskView {
   error?: string
   createdAt: string
   updatedAt: string
+  dispute?: TeamTaskDisputeView
 }
 
 export interface TeamActivityView {
@@ -481,6 +511,7 @@ export interface HiveRequestMap {
   'team.clone': { payload: CloneTeamInput & { teamId: string }; result: TeamView }
   'team.start': { payload: { id: string }; result: TeamView }
   'team.addMember': { payload: { teamId: string; value: AddTeamMemberInput }; result: TeamView }
+  'team.addMembers': { payload: { teamId: string; assistants: Array<{ assistantId: string }> }; result: TeamView }
   'team.removeMember': { payload: { teamId: string; slotId: string }; result: TeamView }
   'team.changeLeader': { payload: { teamId: string; successorSlotId: string }; result: TeamView }
   'team.reset': { payload: { teamId: string; confirmation: string }; result: TeamView }
@@ -545,6 +576,10 @@ export interface HiveRequestMap {
     result: TeamWorkbenchView
   }
   'team.task.cancel': { payload: { teamId: string; taskId: string }; result: null }
+  'team.dispute.decide': {
+    payload: { teamId: string; taskId: string; decision: 'accept' | 'reject' | 'cancel' }
+    result: TeamWorkbenchView
+  }
   'team.workspace.read': {
     payload: { teamId: string; path: string }
     result: WorkspaceFileView

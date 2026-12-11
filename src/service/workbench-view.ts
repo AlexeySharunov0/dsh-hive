@@ -1,9 +1,11 @@
-import type { TeamActivity, TeamAggregate, TeamTask } from '../domain/types.js'
+import { whoseTurn, whoseTurnSlotIds } from '../domain/dispute.js'
+import type { TeamActivity, TeamAggregate, TeamDispute, TeamTask } from '../domain/types.js'
 import type {
   MemberConversationView,
   MemberUsageView,
   TeamActivityView,
   TeamMemoryView,
+  TeamTaskDisputeView,
   TeamTaskView,
   TeamUsageView,
   WorkspaceConflictView,
@@ -26,6 +28,9 @@ function toTaskView(team: TeamAggregate, task: TeamTask): TeamTaskView {
     const dependency = team.tasks[id]
     return dependency !== undefined && dependency.status !== 'completed'
   })
+  const dispute = task.disputeId === undefined
+    ? Object.values(team.disputes).find(item => item.taskId === task.id)
+    : team.disputes[task.disputeId]
   return {
     id: task.id,
     title: task.title,
@@ -42,6 +47,34 @@ function toTaskView(team: TeamAggregate, task: TeamTask): TeamTaskView {
     ...(task.error === undefined ? {} : { error: task.error }),
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
+    ...(dispute === undefined ? {} : { dispute: toDisputeView(dispute) }),
+  }
+}
+
+function toDisputeView(dispute: TeamDispute): TeamTaskDisputeView {
+  return {
+    id: dispute.id,
+    status: dispute.status,
+    round: dispute.round,
+    maxRounds: dispute.maxRounds,
+    whoseTurn: whoseTurn(dispute),
+    whoseTurnSlotIds: whoseTurnSlotIds(dispute),
+    criticLenses: Object.entries(dispute.criticLenses).map(([slotId, lens]) => ({ slotId, lens })),
+    ...(dispute.escalationReason === undefined ? {} : { escalationReason: dispute.escalationReason }),
+    ...(dispute.userDecision === undefined ? {} : { userDecision: dispute.userDecision }),
+    claims: dispute.claims.map(claim => ({
+      id: claim.id,
+      criticSlotId: claim.criticSlotId,
+      ...(claim.lens === undefined ? {} : { lens: claim.lens }),
+      severity: claim.severity,
+      claim: claim.claim,
+      evidence: claim.evidence,
+      why: claim.why,
+      check: claim.check,
+      ...(claim.decision === undefined ? {} : { decision: claim.decision }),
+      ...(claim.stance === undefined ? {} : { stance: claim.stance }),
+      ...(claim.refutation === undefined ? {} : { refutation: claim.refutation }),
+    })),
   }
 }
 

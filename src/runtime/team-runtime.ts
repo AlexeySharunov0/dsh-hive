@@ -202,6 +202,16 @@ export class TeamRuntime {
     })
   }
 
+  async decideEscalatedDispute(
+    teamId: string,
+    taskId: string,
+    decision: 'accept' | 'reject' | 'cancel',
+  ): Promise<void> {
+    await this.exclusive(teamId, async () => {
+      await this.commands.decideEscalatedDispute(teamId, taskId, decision)
+    })
+  }
+
   /** Dispose every handle this plugin owns for the team, keeping sessions intact. */
   async forceReleaseTeam(teamId: string): Promise<void> {
     const team = this.service.getTeam(teamId)
@@ -391,6 +401,59 @@ export class TeamRuntime {
     return this.exclusive(teamId, () => this.startTeamUnlocked(teamId))
   }
 
+  /**
+   * Undo a partial batch add: dispose any agents that booted and drop the
+   * new slots so the team stays as it was before team.addMembers.
+   */
+  async rollbackAddedMembers(teamId: string, slotIds: readonly string[]): Promise<void> {
+    if (slotIds.length === 0) return
+    await this.exclusive(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      const workspace = this.ctx.workspaceRegistry.get(WorkspaceId(team.workspaceId))
+      for (const slotId of slotIds) {
+        const member = this.service.getTeam(teamId).members[slotId]
+        if (member === undefined) continue
+        const owned = this.owned.get(member.sessionId)
+        if (owned !== undefined) {
+          try {
+            owned.handle.agent.cancel({ kind: 'user' }, { keepInbox: false })
+            await owned.handle.agent.whenIdle()
+            await this.ctx.sessions.flush(owned.handle.agent.session)
+            await owned.handle.dispose()
+          } catch (error) {
+            this.ctx.logger.warn(`dsh-hive: failed to dispose rolled-back member '${member.sessionId}'`, error)
+          }
+          this.owned.delete(member.sessionId)
+          this.publishedNodes.delete(member.sessionId)
+          this.interactions.forget(member.sessionId)
+          this.disputeGuardPresets.delete(member.sessionId)
+        }
+        if (workspace !== undefined) {
+          try {
+            await workspace.detachSession(SessionId(member.sessionId))
+          } catch (error) {
+            this.ctx.logger.warn(`dsh-hive: failed to detach rolled-back member '${member.sessionId}'`, error)
+          }
+        }
+      }
+      const drop = new Set(slotIds)
+      await this.service.updateRuntimeTeam(
+        teamId,
+        current => {
+          const members = { ...current.members }
+          for (const slotId of drop) delete members[slotId]
+          return {
+            ...current,
+            members,
+            state: current.state === 'error' ? 'active' : current.state,
+          }
+        },
+        'team.members_add_rolled_back',
+        `Rolled back ${slotIds.length} member add(s)`,
+      )
+    })
+  }
+
   activateMember(teamId: string, slotId: string): Promise<TeamAggregate> {
     return this.exclusive(teamId, async () => {
       const team = this.service.getTeam(teamId)
@@ -400,28 +463,10 @@ export class TeamRuntime {
       try {
         await this.ensureMemberOnline(team, member, materialized.has(member.sessionId))
         const current = this.service.getTeam(teamId)
-        const readyMember = current.members[slotId]
-        if (readyMember === undefined) {
+        if (current.members[slotId] === undefined) {
           throw new HiveError('MEMBER_NOT_FOUND', `Member '${slotId}' disappeared during activation`)
         }
-        const notice = systemTeamMessage({
-          team: current,
-          recipientSlotId: current.leaderSlotId,
-          content: [
-            `New member "${readyMember.displayName}" joined the team.`,
-            `Member id: ${readyMember.id}`,
-            `Model: ${readyMember.assistantSnapshot.provider} / ${readyMember.assistantSnapshot.model}`,
-            'Status: ready for tasks.',
-          ].join('\n'),
-        })
-        await this.service.updateRuntimeTeam(
-          teamId,
-          latest => ({ ...latest, outbox: { ...latest.outbox, [notice.id]: notice } }),
-          'team.member_ready',
-          `Member ${readyMember.displayName} is ready`,
-        )
-        await this.messages.deliver(teamId, notice.id)
-        return this.service.getTeam(teamId)
+        return current
       } catch (error) {
         await this.markTeamError(teamId, error)
         throw error
@@ -960,6 +1005,8 @@ export class TeamRuntime {
           ),
           challenge: input => this.commands.challengeTask(team.id, member.id, input),
           rebut: input => this.commands.rebutTask(team.id, member.id, input),
+          resolveFinding: input => this.commands.resolveFinding(team.id, member.id, input),
+          refute: input => this.commands.refuteFinding(team.id, member.id, input),
           verdict: input => this.commands.verdictTask(team.id, member.id, input),
         })
         const selectedMcpServers = new Set(member.assistantSnapshot.mcpServers)

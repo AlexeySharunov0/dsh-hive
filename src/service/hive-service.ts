@@ -9,6 +9,7 @@ import { isMcpServerName, mcpServerFromToolName } from '../domain/mcp.js'
 import {
   createAssistantInputSchema,
   addTeamMemberInputSchema,
+  addTeamMembersInputSchema,
   cloneTeamInputSchema,
   createTeamDraftInputSchema,
   updateAssistantInputSchema,
@@ -16,6 +17,7 @@ import {
 import {
   snapshotAssistant,
   type AddTeamMemberInput,
+  type AddTeamMembersInput,
   type AssistantTemplate,
   type CloneTeamInput,
   type CreateAssistantInput,
@@ -624,6 +626,62 @@ export class HiveService extends Service {
     return next
   }
 
+  async addMembers(
+    teamId: string,
+    raw: AddTeamMembersInput,
+    options: MutationOptions = {},
+  ): Promise<TeamAggregate> {
+    const input = addTeamMembersInputSchema.parse(raw)
+    const team = requireTeam(this.store, teamId)
+    assertTeamMutable(team)
+    assertRevision('team', team.revision, options.expectedRevision)
+    if (team.state !== 'draft' && team.state !== 'active') {
+      throw new HiveError('TEAM_NOT_ACTIVE', `Cannot add members while team is '${team.state}'`)
+    }
+    const now = new Date().toISOString()
+    const created = input.assistants.map(entry => {
+      const assistant = requireAssistant(this.store, entry.assistantId)
+      return createMemberSlot(
+        assistant,
+        assistant.name,
+        'member',
+        now,
+        team.state === 'draft' ? 'offline' : 'online',
+      )
+    })
+    const next = await this.store.updateTeam(teamId, current => ({
+      ...current,
+      members: {
+        ...current.members,
+        ...Object.fromEntries(created.map(member => [member.id, member])),
+      },
+      revision: current.revision + 1,
+      updatedAt: now,
+    }))
+    await this.activity(
+      'team.members_added',
+      teamId,
+      next.revision,
+      `${created.length} member(s) added`,
+    )
+    this.publish('team', teamId, next.revision, 'team.members_added')
+    if (next.state === 'draft') return next
+    const createdIds = created.map(member => member.id)
+    try {
+      for (const member of created) {
+        await this.requireRuntime().activateMember(teamId, member.id)
+      }
+      return this.getTeam(teamId)
+    } catch (error) {
+      try {
+        await this.requireRuntime().rollbackAddedMembers(teamId, createdIds)
+      } catch (rollbackError) {
+        this.ctx.logger.warn('dsh-hive: failed to roll back a partial member batch', rollbackError)
+      }
+      throw error
+    }
+  }
+
   async removeMember(
     teamId: string,
     slotId: string,
@@ -1093,6 +1151,16 @@ export class HiveService extends Service {
   ): Promise<TeamWorkbenchView> {
     requireTeam(this.store, teamId)
     await this.requireRuntime().decideTaskApproval(teamId, taskId, decision)
+    return this.getWorkbench(teamId)
+  }
+
+  async decideEscalatedDispute(
+    teamId: string,
+    taskId: string,
+    decision: 'accept' | 'reject' | 'cancel',
+  ): Promise<TeamWorkbenchView> {
+    requireTeam(this.store, teamId)
+    await this.requireRuntime().decideEscalatedDispute(teamId, taskId, decision)
     return this.getWorkbench(teamId)
   }
 

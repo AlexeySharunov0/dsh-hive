@@ -333,6 +333,13 @@ async function dispatch(service: HiveService, request: HiveRequest): Promise<unk
       const payload = z.object({ teamId: z.string().min(1), value: z.unknown() }).strict().parse(request.payload)
       return service.addMember(payload.teamId, payload.value as never, options)
     }
+    case 'team.addMembers': {
+      const payload = z.object({
+        teamId: z.string().min(1),
+        assistants: z.array(z.object({ assistantId: z.string().min(1) }).strict()).min(1),
+      }).strict().parse(request.payload)
+      return service.addMembers(payload.teamId, { assistants: payload.assistants }, options)
+    }
     case 'team.removeMember': {
       const payload = z.object({ teamId: z.string().min(1), slotId: z.string().min(1) }).strict().parse(request.payload)
       return service.removeMember(payload.teamId, payload.slotId, options)
@@ -478,6 +485,14 @@ async function dispatch(service: HiveService, request: HiveRequest): Promise<unk
         decision: z.enum(['approve', 'reject']),
       }).strict().parse(request.payload)
       return service.decideTaskApproval(payload.teamId, payload.taskId, payload.decision)
+    }
+    case 'team.dispute.decide': {
+      const payload = z.object({
+        teamId: z.string().min(1),
+        taskId: z.string().min(1),
+        decision: z.enum(['accept', 'reject', 'cancel']),
+      }).strict().parse(request.payload)
+      return service.decideEscalatedDispute(payload.teamId, payload.taskId, payload.decision)
     }
     case 'team.workspace.read': {
       const payload = z.object({

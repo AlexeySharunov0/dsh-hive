@@ -90,6 +90,8 @@ export const teamTaskSchema = z.object({
 }).strict()
 
 
+export const disputeLensSchema = z.enum(['correctness', 'tests', 'security'])
+
 export const disputeClaimSchema = z.object({
   id: nonEmpty,
   criticSlotId: nonEmpty,
@@ -99,10 +101,18 @@ export const disputeClaimSchema = z.object({
   evidence: nonEmpty,
   why: nonEmpty,
   check: nonEmpty,
+  lens: disputeLensSchema.optional(),
   decision: z.enum(['accept', 'rebut', 'amend']).optional(),
   decisionNote: z.string().optional(),
   decisionEvidence: z.string().optional(),
   decidedAt: isoDate.optional(),
+  stance: z.enum(['stand', 'withdraw']).optional(),
+  stanceNote: z.string().optional(),
+  stanceAt: isoDate.optional(),
+  refutation: z.enum(['stands', 'refuted', 'void']).optional(),
+  refutationEvidence: z.string().optional(),
+  refutationBySlotId: nonEmpty.optional(),
+  refutationAt: isoDate.optional(),
 }).strict()
 
 export const disputeVerdictSchema = z.object({
@@ -127,9 +137,11 @@ export const teamDisputeSchema = z.object({
   judgeSlotId: nonEmpty.optional(),
   claims: z.array(disputeClaimSchema),
   submittedCriticIds: z.array(nonEmpty),
+  criticLenses: z.record(z.string(), disputeLensSchema).default({}),
   transcript: z.array(nonEmpty),
   verdict: disputeVerdictSchema.optional(),
   escalationReason: z.string().optional(),
+  userDecision: z.enum(['accept', 'reject', 'cancel']).optional(),
   roundDeadlineAt: isoDate.optional(),
   createdAt: isoDate,
   updatedAt: isoDate,
@@ -219,6 +231,10 @@ export const createTeamMemberInputSchema = z.object({
 }).strict()
 
 export const addTeamMemberInputSchema = createTeamMemberInputSchema.omit({ role: true }).strict()
+
+export const addTeamMembersInputSchema = z.object({
+  assistants: z.array(addTeamMemberInputSchema).min(1),
+}).strict()
 
 export const createTeamDraftInputSchema = z.object({
   name: nonEmpty,

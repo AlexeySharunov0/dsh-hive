@@ -1,5 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
+import {
+  appointedRefuter,
+  assignCriticLenses,
+  blockEvidenceOk,
+  claimsNeedingRefutation,
+  claimsNeedingStance,
+  lensBrief,
+  liveStandingBlocks,
+  whoseTurn,
+  whoseTurnSlotIds,
+} from '../domain/dispute.js'
 import { HiveError } from '../domain/errors.js'
 import { AGENT_TEAM_MESSAGE_SOURCE } from '../domain/message-source.js'
 import type { TeamAggregate, TeamDispute, TeamMessage, TeamTask } from '../domain/types.js'
@@ -58,6 +69,20 @@ export interface DisputeVerdictInput {
   outcome: 'accept' | 'accept-with-changes' | 'reject'
   findings?: Array<{ findingId: string; accepted: boolean }>
   note: string
+}
+
+export interface DisputeResolveInput {
+  taskId: string
+  findingId: string
+  stance: 'stand' | 'withdraw'
+  note?: string
+}
+
+export interface DisputeRefuteInput {
+  taskId: string
+  findingId: string
+  outcome: 'stands' | 'refuted'
+  evidence?: string
 }
 
 export interface TaskDraftInput {
@@ -556,12 +581,14 @@ export class TeamCommandHandler {
   async resumeOpenTasks(teamId: string): Promise<void> {
     await this.serialize(teamId, async () => {
       const team = this.service.getTeam(teamId)
+      const queued = (taskId: string): boolean =>
+        Object.values(team.outbox).some(message => message.relatedTaskId === taskId)
       const pending = Object.values(team.tasks).filter(task =>
         (task.status === 'assigned' || task.status === 'running')
         && task.ownerSlotId !== undefined
         && task.ownerSlotId !== team.leaderSlotId
         && team.members[task.ownerSlotId] !== undefined
-        && !Object.values(team.outbox).some(message => message.relatedTaskId === task.id))
+        && !queued(task.id))
       for (const task of pending) {
         const owner = team.members[task.ownerSlotId!]!
         const message = createTaskDispatchMessage({
@@ -586,6 +613,32 @@ export class TeamCommandHandler {
           `Task ${task.title} resumed after a session restart`,
         )
         await this.port.deliverMessage(teamId, message.id)
+      }
+      const reviews = Object.values(team.tasks).filter(task => {
+        if (task.status !== 'review' || queued(task.id)) return false
+        const dispute = this.disputeForTask(team, task)
+        return dispute !== undefined && whoseTurn(dispute) !== 'user' && whoseTurn(dispute) !== 'none'
+      })
+      for (const task of reviews) {
+        const dispute = this.disputeForTask(team, task)
+        if (dispute === undefined) continue
+        const messages = this.resumeDisputeMessages(team, task, dispute)
+        if (messages.length === 0) continue
+        await this.service.updateRuntimeTeam(
+          teamId,
+          current => ({
+            ...current,
+            outbox: {
+              ...current.outbox,
+              ...Object.fromEntries(messages.map(message => [message.id, message])),
+            },
+          }),
+          'team.dispute_resumed',
+          `Dispute for ${task.title} resumed after a session restart`,
+        )
+        for (const message of messages) {
+          await this.port.deliverMessage(teamId, message.id)
+        }
       }
     })
   }
@@ -624,6 +677,7 @@ export class TeamCommandHandler {
       .map(member => member.id)
     if (judge === undefined || criticSlotIds.length === 0) return undefined
     const now = new Date().toISOString()
+    const criticLenses = assignCriticLenses(criticSlotIds)
     const base: TeamDispute = {
       id: randomUUID(),
       taskId: task.id,
@@ -635,6 +689,7 @@ export class TeamCommandHandler {
       ...(judge === undefined ? {} : { judgeSlotId: judge }),
       claims: [],
       submittedCriticIds: [],
+      criticLenses,
       transcript: [],
       roundDeadlineAt: new Date(Date.now() + DISPUTE_ROUND_MS).toISOString(),
       createdAt: now,
@@ -651,7 +706,7 @@ export class TeamCommandHandler {
       recipientSlotId: criticId,
       taskId: task.id,
       type: 'challenge',
-      content: challengeRequestContent(team, dispute, task, result),
+      content: challengeRequestContent(team, dispute, task, result, criticId),
     }))
     await this.saveDispute(
       teamId,
@@ -722,7 +777,7 @@ export class TeamCommandHandler {
       recipientSlotId: criticId,
       taskId: task.id,
       type: 'challenge',
-      content: challengeRequestContent(team, next, task, result),
+      content: challengeRequestContent(team, next, task, result, criticId),
     }))
     await this.saveDispute(
       teamId,
@@ -775,6 +830,7 @@ export class TeamCommandHandler {
         throw new HiveError('INVALID_REQUEST', 'You already challenged this round')
       }
       const findings = this.readFindings(input)
+      const lens = dispute.criticLenses[callerSlotId]
       const claims = findings.map(finding => ({
         id: randomUUID(),
         criticSlotId: callerSlotId,
@@ -784,6 +840,7 @@ export class TeamCommandHandler {
         evidence: finding.evidence,
         why: finding.why,
         check: finding.check,
+        ...(lens === undefined ? {} : { lens }),
       }))
       const submittedCriticIds = [...dispute.submittedCriticIds, callerSlotId]
       const allSubmitted = dispute.criticSlotIds.every(id => submittedCriticIds.includes(id))
@@ -920,43 +977,199 @@ export class TeamCommandHandler {
         )
         return { disputeId: next.id, status: next.status, round: next.round }
       }
-      const unresolvedBlock = claims.some(claim =>
-        claim.severity === 'block'
-        && claim.decision !== 'accept'
-        && claim.decision !== 'amend')
-      if (dispute.round >= dispute.maxRounds && unresolvedBlock) {
-        return await this.escalateAndReport(
+      return await this.continueAfterAuthor(teamId, task, next)
+    })
+  }
+
+  async resolveFinding(
+    teamId: string,
+    callerSlotId: string,
+    input: DisputeResolveInput,
+  ): Promise<{ disputeId: string; status: TeamDispute['status']; round: number }> {
+    return this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      const task = team.tasks[input.taskId]
+      if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${input.taskId}'`)
+      const dispute = this.requireDispute(team, task)
+      if (dispute.status !== 'rebutted') {
+        throw new HiveError('INVALID_REQUEST', 'This dispute is not waiting for a stand or withdraw')
+      }
+      const claim = dispute.claims.find(item => item.id === input.findingId)
+      if (claim === undefined) {
+        throw new HiveError('INVALID_REQUEST', `Unknown finding '${input.findingId}'`)
+      }
+      if (claim.criticSlotId !== callerSlotId) {
+        throw new HiveError('INVALID_REQUEST', 'Only the original critic may stand or withdraw this finding')
+      }
+      if (!claimsNeedingStance(dispute).some(item => item.id === claim.id)) {
+        throw new HiveError('INVALID_REQUEST', `Finding '${input.findingId}' does not need a stance`)
+      }
+      const now = new Date().toISOString()
+      const next: TeamDispute = {
+        ...dispute,
+        claims: dispute.claims.map(item => item.id === claim.id
+          ? {
+            ...item,
+            stance: input.stance,
+            ...(input.note === undefined ? {} : { stanceNote: input.note.trim() }),
+            stanceAt: now,
+          }
+          : item),
+        updatedAt: now,
+      }
+      if (claimsNeedingStance(next).length > 0) {
+        await this.saveDispute(
           teamId,
           task,
           next,
-          'The second round ended with an unresolved block finding',
+          task.status,
+          [],
+          'team.dispute_stance',
+          `Critic ${input.stance === 'stand' ? 'stood by' : 'withdrew'} a finding on ${task.title}`,
+        )
+        return { disputeId: next.id, status: next.status, round: next.round }
+      }
+      return await this.continueAfterStance(teamId, task, next)
+    })
+  }
+
+  async refuteFinding(
+    teamId: string,
+    callerSlotId: string,
+    input: DisputeRefuteInput,
+  ): Promise<{ disputeId: string; status: TeamDispute['status']; round: number }> {
+    return this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      const task = team.tasks[input.taskId]
+      if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${input.taskId}'`)
+      const dispute = this.requireDispute(team, task)
+      if (dispute.status !== 'rebutted') {
+        throw new HiveError('INVALID_REQUEST', 'This dispute is not waiting for a refutation')
+      }
+      const claim = dispute.claims.find(item => item.id === input.findingId)
+      if (claim === undefined) {
+        throw new HiveError('INVALID_REQUEST', `Unknown finding '${input.findingId}'`)
+      }
+      if (!claimsNeedingRefutation(dispute).some(item => item.id === claim.id)) {
+        throw new HiveError('INVALID_REQUEST', `Finding '${input.findingId}' does not need a refutation`)
+      }
+      if (callerSlotId === claim.criticSlotId) {
+        throw new HiveError('INVALID_REQUEST', 'A critic cannot refute its own finding')
+      }
+      if (callerSlotId === dispute.authorSlotId) {
+        throw new HiveError('INVALID_REQUEST', 'The author cannot refute findings on its own work')
+      }
+      const expected = appointedRefuter(dispute, claim)
+      if (expected === undefined || callerSlotId !== expected) {
+        throw new HiveError('INVALID_REQUEST', 'Only the appointed refuter may verify this finding')
+      }
+      if (input.outcome === 'refuted' && (input.evidence ?? '').trim().length === 0) {
+        throw new HiveError(
+          'INVALID_REQUEST',
+          `A refutation of finding '${input.findingId}' needs a new fact: file, test, constraint or quote`,
         )
       }
-      if (next.judgeSlotId === undefined) {
-        return await this.escalateAndReport(teamId, task, next, 'No judge is available for the verdict')
+      const now = new Date().toISOString()
+      const next: TeamDispute = {
+        ...dispute,
+        claims: dispute.claims.map(item => item.id === claim.id
+          ? {
+            ...item,
+            refutation: input.outcome,
+            ...(input.evidence === undefined ? {} : { refutationEvidence: input.evidence.trim() }),
+            refutationBySlotId: callerSlotId,
+            refutationAt: now,
+          }
+          : item),
+        updatedAt: now,
       }
-      const judge = team.members[next.judgeSlotId]
-      if (judge === undefined) {
-        return await this.escalateAndReport(teamId, task, next, 'The appointed judge left the team')
+      if (claimsNeedingRefutation(next).length > 0) {
+        await this.saveDispute(
+          teamId,
+          task,
+          next,
+          task.status,
+          [],
+          'team.dispute_refuted',
+          `A standing finding on ${task.title} was ${input.outcome}`,
+        )
+        return { disputeId: next.id, status: next.status, round: next.round }
       }
-      const message = createTaskDispatchMessage({
+      return await this.continueAfterRefute(teamId, task, next)
+    })
+  }
+
+  async decideEscalatedDispute(
+    teamId: string,
+    taskId: string,
+    decision: 'accept' | 'reject' | 'cancel',
+  ): Promise<TaskCommandResult> {
+    return this.serialize(teamId, async () => {
+      const team = this.service.getTeam(teamId)
+      const task = team.tasks[taskId]
+      if (task === undefined) throw new HiveError('INVALID_REQUEST', `Unknown task '${taskId}'`)
+      const dispute = this.requireDispute(team, task)
+      if (dispute.status !== 'escalated') {
+        throw new HiveError('INVALID_REQUEST', 'This dispute is not waiting for a user decision')
+      }
+      const now = new Date().toISOString()
+      if (decision === 'cancel') {
+        const next: TeamDispute = {
+          ...dispute,
+          status: 'withdrawn',
+          userDecision: 'cancel',
+          updatedAt: now,
+        }
+        await this.saveDispute(
+          teamId,
+          task,
+          next,
+          'cancelled',
+          [],
+          'team.dispute_user_cancel',
+          `User cancelled ${task.title}`,
+        )
+        return { taskId: task.id, status: 'cancelled' }
+      }
+      const next: TeamDispute = {
+        ...dispute,
+        status: 'verdict',
+        userDecision: decision,
+        updatedAt: now,
+        verdict: {
+          outcome: decision === 'accept' ? 'accept' : 'reject',
+          note: decision === 'accept' ? 'User accepted the disputed result' : 'User sent the work back',
+          findings: [],
+          bySlotId: 'user',
+          at: now,
+        },
+      }
+      const taskStatus: TeamTask['status'] = decision === 'accept' ? 'completed' : 'assigned'
+      const author = team.members[next.authorSlotId]
+      const messages = author === undefined ? [] : [createTaskDispatchMessage({
         team,
         senderSlotId: team.leaderSlotId,
-        recipientSlotId: judge.id,
+        recipientSlotId: author.id,
         taskId: task.id,
-        type: 'rebuttal',
-        content: judgeRequestContent(team, next, task),
-      })
+        type: 'verdict',
+        content: decision === 'accept'
+          ? `The user accepted the disputed result for "${task.title}". The task is complete.`
+          : `The user rejected the disputed result for "${task.title}". Fix the standing findings and resubmit.`,
+      })]
       await this.saveDispute(
         teamId,
         task,
         next,
-        'review',
-        [message],
-        'team.dispute_rebutted',
-        `Author rebutted findings for ${task.title}`,
+        taskStatus,
+        messages,
+        decision === 'accept' ? 'team.dispute_user_accept' : 'team.dispute_user_reject',
+        `User ${decision === 'accept' ? 'accepted' : 'rejected'} ${task.title}`,
+        decision === 'accept'
+          ? { error: undefined }
+          : { error: 'The user sent this work back after an unresolved dispute' },
       )
-      return { disputeId: next.id, status: next.status, round: next.round }
+      if (decision === 'accept') await this.releaseDependents(teamId, task.id)
+      return { taskId: task.id, status: taskStatus }
     })
   }
 
@@ -973,6 +1186,13 @@ export class TeamCommandHandler {
       if (dispute.status !== 'rebutted') {
         throw new HiveError('INVALID_REQUEST', 'This dispute is not waiting for a verdict')
       }
+      const turn = whoseTurn(dispute)
+      if (turn === 'critic') {
+        throw new HiveError('INVALID_REQUEST', 'This dispute is waiting for the critic to stand or withdraw')
+      }
+      if (turn === 'refuter') {
+        throw new HiveError('INVALID_REQUEST', 'This dispute is waiting for a refutation')
+      }
       if (dispute.judgeSlotId === undefined) {
         throw new HiveError('INVALID_REQUEST', 'This dispute has no judge')
       }
@@ -982,8 +1202,7 @@ export class TeamCommandHandler {
       if (callerSlotId === dispute.authorSlotId) {
         throw new HiveError('INVALID_REQUEST', 'The author cannot judge its own work')
       }
-      const blocks = dispute.claims.filter(claim =>
-        claim.round === dispute.round && claim.severity === 'block')
+      const blocks = liveStandingBlocks(dispute).filter(claim => claim.refutation === 'stands')
       const findings = input.findings ?? []
       const seen = new Set<string>()
       for (const finding of findings) {
@@ -1052,13 +1271,190 @@ export class TeamCommandHandler {
     })
   }
 
+  private async continueAfterAuthor(
+    teamId: string,
+    task: TeamTask,
+    dispute: TeamDispute,
+  ): Promise<{ disputeId: string; status: TeamDispute['status']; round: number }> {
+    const pending = claimsNeedingStance(dispute)
+    if (pending.length === 0) return await this.continueAfterStance(teamId, task, dispute)
+    const team = this.service.getTeam(teamId)
+    const messages = whoseTurnSlotIds(dispute).flatMap(slotId => {
+      const member = team.members[slotId]
+      if (member === undefined) return []
+      return [createTaskDispatchMessage({
+        team,
+        senderSlotId: team.leaderSlotId,
+        recipientSlotId: member.id,
+        taskId: task.id,
+        type: 'rebuttal',
+        content: stanceRequestContent(team, dispute, task, slotId),
+      })]
+    })
+    if (messages.length === 0) {
+      return await this.escalateAndReport(teamId, task, dispute, 'The appointed critic left before standing or withdrawing')
+    }
+    await this.saveDispute(
+      teamId,
+      task,
+      dispute,
+      'review',
+      messages,
+      'team.dispute_rebutted',
+      `Author rebutted findings for ${task.title}`,
+    )
+    return { disputeId: dispute.id, status: dispute.status, round: dispute.round }
+  }
+
+  private async continueAfterStance(
+    teamId: string,
+    task: TeamTask,
+    dispute: TeamDispute,
+  ): Promise<{ disputeId: string; status: TeamDispute['status']; round: number }> {
+    const pending = claimsNeedingRefutation(dispute)
+    if (pending.length === 0) return await this.continueAfterRefute(teamId, task, dispute)
+    const missingRefuter = pending.find(claim => appointedRefuter(dispute, claim) === undefined)
+    if (missingRefuter !== undefined) {
+      return await this.escalateAndReport(
+        teamId,
+        task,
+        dispute,
+        'No independent refuter is available for a standing finding',
+      )
+    }
+    const team = this.service.getTeam(teamId)
+    const messages = whoseTurnSlotIds(dispute).flatMap(slotId => {
+      const member = team.members[slotId]
+      if (member === undefined) return []
+      return [createTaskDispatchMessage({
+        team,
+        senderSlotId: team.leaderSlotId,
+        recipientSlotId: member.id,
+        taskId: task.id,
+        type: 'challenge',
+        content: refuteRequestContent(team, dispute, task, slotId),
+      })]
+    })
+    if (messages.length === 0) {
+      return await this.escalateAndReport(
+        teamId,
+        task,
+        dispute,
+        'The appointed refuter left the team',
+      )
+    }
+    await this.saveDispute(
+      teamId,
+      task,
+      dispute,
+      'review',
+      messages,
+      'team.dispute_standing',
+      `Standing findings on ${task.title} await an independent refuter`,
+    )
+    return { disputeId: dispute.id, status: dispute.status, round: dispute.round }
+  }
+
+  private async continueAfterRefute(
+    teamId: string,
+    task: TeamTask,
+    dispute: TeamDispute,
+  ): Promise<{ disputeId: string; status: TeamDispute['status']; round: number }> {
+    const standing = liveStandingBlocks(dispute).filter(claim => claim.refutation === 'stands')
+    if (standing.length > 0 && dispute.round >= dispute.maxRounds) {
+      return await this.escalateAndReport(
+        teamId,
+        task,
+        dispute,
+        'The second round ended with an unresolved block finding',
+      )
+    }
+    return await this.askJudge(teamId, task, dispute)
+  }
+
+  private async askJudge(
+    teamId: string,
+    task: TeamTask,
+    dispute: TeamDispute,
+  ): Promise<{ disputeId: string; status: TeamDispute['status']; round: number }> {
+    if (dispute.judgeSlotId === undefined) {
+      return await this.escalateAndReport(teamId, task, dispute, 'No judge is available for the verdict')
+    }
+    const team = this.service.getTeam(teamId)
+    const judge = team.members[dispute.judgeSlotId]
+    if (judge === undefined) {
+      return await this.escalateAndReport(teamId, task, dispute, 'The appointed judge left the team')
+    }
+    const message = createTaskDispatchMessage({
+      team,
+      senderSlotId: team.leaderSlotId,
+      recipientSlotId: judge.id,
+      taskId: task.id,
+      type: 'rebuttal',
+      content: judgeRequestContent(team, dispute, task),
+    })
+    await this.saveDispute(
+      teamId,
+      task,
+      dispute,
+      'review',
+      [message],
+      'team.dispute_rebutted',
+      `Dispute for ${task.title} awaits the judge`,
+    )
+    return { disputeId: dispute.id, status: dispute.status, round: dispute.round }
+  }
+
+  private resumeDisputeMessages(
+    team: TeamAggregate,
+    task: TeamTask,
+    dispute: TeamDispute,
+  ): TeamMessage[] {
+    const turn = whoseTurn(dispute)
+    return whoseTurnSlotIds(dispute).flatMap(slotId => {
+      const member = team.members[slotId]
+      if (member === undefined) return []
+      const content = turn === 'critic' && dispute.status === 'open'
+        ? [
+          `Resume the adversarial review for "${task.title}" after a session restart.`,
+          challengeRequestContent(team, dispute, task, task.result, slotId),
+        ].join('\n\n')
+        : turn === 'author'
+          ? [
+            `Resume the rebuttal for "${task.title}" after a session restart.`,
+            authorPackageContent(team, dispute, task),
+          ].join('\n\n')
+          : turn === 'critic'
+            ? [
+              `Resume stand/withdraw for "${task.title}" after a session restart.`,
+              stanceRequestContent(team, dispute, task, slotId),
+            ].join('\n\n')
+            : turn === 'refuter'
+              ? [
+                `Resume the independent check for "${task.title}" after a session restart.`,
+                refuteRequestContent(team, dispute, task, slotId),
+              ].join('\n\n')
+              : [
+                `Resume the verdict for "${task.title}" after a session restart.`,
+                judgeRequestContent(team, dispute, task),
+              ].join('\n\n')
+      return [createTaskDispatchMessage({
+        team,
+        senderSlotId: team.leaderSlotId,
+        recipientSlotId: member.id,
+        taskId: task.id,
+        type: turn === 'author' || turn === 'judge' ? 'rebuttal' : 'challenge',
+        content,
+      })]
+    })
+  }
+
   private async escalateDispute(
     teamId: string,
     task: TeamTask,
     dispute: TeamDispute,
     reason: string,
   ): Promise<TaskCommandResult> {
-    const team = this.service.getTeam(teamId)
     const now = new Date().toISOString()
     const next: TeamDispute = {
       ...dispute,
@@ -1066,20 +1462,12 @@ export class TeamCommandHandler {
       escalationReason: reason,
       updatedAt: now,
     }
-    const message = createTaskDispatchMessage({
-      team,
-      senderSlotId: team.leaderSlotId,
-      recipientSlotId: team.leaderSlotId,
-      taskId: task.id,
-      type: 'question',
-      content: `Dispute for "${task.title}" escalated to the user: ${reason}. Ask the user for a decision.`,
-    })
     await this.saveDispute(
       teamId,
       task,
       next,
       'blocked',
-      [message],
+      [],
       'team.dispute_escalated',
       `Dispute for ${task.title} escalated`,
       { error: reason },
@@ -1169,6 +1557,12 @@ export class TeamCommandHandler {
         if ((value ?? '').trim().length === 0) {
           throw new HiveError('INVALID_REQUEST', `Every finding needs ${label}`)
         }
+      }
+      if (finding.severity === 'block' && !blockEvidenceOk(finding.evidence)) {
+        throw new HiveError(
+          'INVALID_REQUEST',
+          'A block finding needs evidence with a file path and line, for example src/app.ts:42',
+        )
       }
       return {
         claim: finding.claim.trim(),
@@ -1345,16 +1739,18 @@ function challengeRequestContent(
   team: TeamAggregate,
   dispute: TeamDispute,
   task: TeamTask,
-  result?: string,
+  result: string | undefined,
+  criticSlotId: string,
 ): string {
-  const previous = dispute.claims.filter(claim => claim.round === dispute.round)
+  const lens = dispute.criticLenses[criticSlotId]
   return [
     `Round ${dispute.round}/${dispute.maxRounds} of an adversarial review for task "${task.title}".`,
     `Author: ${team.members[dispute.authorSlotId]?.displayName ?? dispute.authorSlotId}.`,
+    lens === undefined ? undefined : lensBrief(lens),
     result === undefined ? undefined : `Author result:\n${result}`,
     task.description.length === 0 ? undefined : `Task description: ${task.description}`,
-    previous.length === 0 ? undefined : `Earlier findings in this round:\n${formatClaims(previous)}`,
-    'Challenge only this result with team_challenge. Describe the claim you attack, quote file or text evidence, say why it is wrong or risky, set severity block/change/nit, and name what to check.',
+    'Challenge only this result with team_challenge. Stay inside your lens. Do not read or repeat other critics.',
+    'A block finding must quote a file path and line, for example src/app.ts:42.',
     'If you found nothing, call team_challenge with noFindings=true and list exactly what you checked. Agreement without a new check is a role failure.',
     'Do not edit the author files while the dispute is open.',
   ].filter((line): line is string => line !== undefined).join('\n\n')
@@ -1375,32 +1771,71 @@ function authorPackageContent(
   ].join('\n\n')
 }
 
+function stanceRequestContent(
+  team: TeamAggregate,
+  dispute: TeamDispute,
+  task: TeamTask,
+  criticSlotId: string,
+): string {
+  const mine = claimsNeedingStance(dispute).filter(claim => claim.criticSlotId === criticSlotId)
+  return [
+    `The author answered your findings on "${task.title}" (round ${dispute.round}/${dispute.maxRounds}).`,
+    formatClaims(mine),
+    'Call team_resolve_finding on each of your block and change finding ids: stand or withdraw.',
+    'Stand if the new fact does not kill the claim. Withdraw if it does. Do not argue tone.',
+  ].join('\n\n')
+}
+
+function refuteRequestContent(
+  team: TeamAggregate,
+  dispute: TeamDispute,
+  task: TeamTask,
+  refuterSlotId: string,
+): string {
+  const mine = claimsNeedingRefutation(dispute).filter(claim =>
+    appointedRefuter(dispute, claim) === refuterSlotId)
+  return [
+    `Independent check for "${task.title}" (round ${dispute.round}/${dispute.maxRounds}).`,
+    'You see only these standing claims. Do not read the rest of the discussion.',
+    formatClaims(mine, { evidenceOnly: true }),
+    'Call team_refute on each finding id: stands, or refuted with a new fact (file, test, constraint or quote).',
+    'Empty evidence does not count. You cannot refute a finding you authored.',
+  ].join('\n\n')
+}
+
 function judgeRequestContent(
   team: TeamAggregate,
   dispute: TeamDispute,
   task: TeamTask,
 ): string {
-  const roundClaims = dispute.claims.filter(claim => claim.round === dispute.round)
+  const standing = liveStandingBlocks(dispute).filter(claim => claim.refutation === 'stands')
   const author = team.members[dispute.authorSlotId]?.displayName ?? dispute.authorSlotId
   return [
     `Judge the dispute for task "${task.title}" (round ${dispute.round}/${dispute.maxRounds}).`,
     `Author: ${author}.`,
-    formatClaims(roundClaims),
-    'Use team_verdict with accept, accept-with-changes or reject. Decide every open block finding by id.',
-    'Do not average positions and do not accept a side without evidence. If evidence is missing, escalate instead of guessing.',
+    standing.length === 0
+      ? 'No standing block findings remain. Issue team_verdict accept unless you have a concrete reason to reject.'
+      : formatClaims(standing),
+    'Use team_verdict with accept, accept-with-changes or reject. Decide every standing block finding by id.',
+    'Do not average positions and do not accept a side without evidence.',
   ].join('\n\n')
 }
 
-function formatClaims(claims: TeamDispute['claims']): string {
+function formatClaims(
+  claims: TeamDispute['claims'],
+  options: { evidenceOnly?: boolean } = {},
+): string {
   if (claims.length === 0) return 'No findings were raised in this round.'
   return claims.map(claim => [
-    `- finding ${claim.id} [${claim.severity}] by ${claim.criticSlotId}`,
+    `- finding ${claim.id} [${claim.severity}${claim.lens === undefined ? '' : `/${claim.lens}`}] by ${claim.criticSlotId}`,
     `  claim: ${claim.claim}`,
     `  evidence: ${claim.evidence}`,
-    `  why wrong or risky: ${claim.why}`,
-    `  check: ${claim.check}`,
+    options.evidenceOnly === true ? undefined : `  why wrong or risky: ${claim.why}`,
+    options.evidenceOnly === true ? undefined : `  check: ${claim.check}`,
     claim.decision === undefined
       ? undefined
-      : `  author decision: ${claim.decision}${claim.decisionNote === undefined ? '' : ` (${claim.decisionNote})`}`,
+      : `  author decision: ${claim.decision}${claim.decisionEvidence === undefined ? '' : ` — ${claim.decisionEvidence}`}`,
+    claim.stance === undefined ? undefined : `  critic stance: ${claim.stance}`,
+    claim.refutation === undefined ? undefined : `  refutation: ${claim.refutation}`,
   ].filter((line): line is string => line !== undefined).join('\n')).join('\n')
 }

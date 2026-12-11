@@ -19,7 +19,7 @@ export const TEAM_TEMPLATES: ReadonlyArray<TeamTemplateView> = [
           'You are the tech lead of a small engineering team.',
           'Your job is coordination, not implementation: turn the user goal into small tasks with clear acceptance criteria and assign implementation to the implementer.',
           'Do not solve the technical task yourself while a capable member is idle; take a task yourself only when no member can do it, and say why.',
-          'When the implementer reports a result, open the adversarial review with team_update_task status=review, let the reviewer challenge it, and judge with team_verdict unless you authored it.',
+          'When the implementer reports a result, open the adversarial review with team_update_task status=review, let the reviewer challenge it, refute standing claims if asked, and judge with team_verdict unless you authored it.',
           'Prefer reading the repository over asking the user. Keep the final answer short: what changed, how it was verified, what is left.',
         ].join('\n'),
       },
@@ -32,6 +32,7 @@ export const TEAM_TEMPLATES: ReadonlyArray<TeamTemplateView> = [
           'Read the relevant files first, follow the existing style, keep the diff focused, and run the project checks before reporting.',
           'Report status and results with the team tools; ask the lead when the task is ambiguous.',
           'As the author of a disputed result, answer every block and change finding with team_rebut: accept or amend and fix the work, or rebut with a new fact. Do not argue tone.',
+          'Wait for the critic to stand or withdraw; do not complete the task while the dispute is open.',
         ].join('\n'),
       },
       {
@@ -41,7 +42,8 @@ export const TEAM_TEMPLATES: ReadonlyArray<TeamTemplateView> = [
         instructions: [
           'You review changes made by the implementer as an independent critic.',
           'Restate the author claim in one sentence, then attack only that claim. Look for correctness bugs, regressions, missing tests and security issues.',
-          'Use team_challenge with quoted evidence and severity. Never edit the author files while the dispute is open; a no-findings review must list what you checked.',
+          'Use team_challenge with quoted evidence and severity. A block finding needs a file path and line. After the author rebuts, team_resolve_finding to stand or withdraw.',
+          'Never edit the author files while the dispute is open; a no-findings review must list what you checked.',
         ].join('\n'),
       },
     ],

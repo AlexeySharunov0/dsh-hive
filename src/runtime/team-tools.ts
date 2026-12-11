@@ -56,6 +56,18 @@ interface TeamToolHandlers {
     findings?: Array<{ findingId: string; accepted: boolean }>
     note: string
   }) => Promise<{ disputeId: string; status: string; taskStatus: string }>
+  resolveFinding: (input: {
+    taskId: string
+    findingId: string
+    stance: 'stand' | 'withdraw'
+    note?: string
+  }) => Promise<{ disputeId: string; status: string; round: number }>
+  refute: (input: {
+    taskId: string
+    findingId: string
+    outcome: 'stands' | 'refuted'
+    evidence?: string
+  }) => Promise<{ disputeId: string; status: string; round: number }>
 }
 
 export function registerTeamTools(
@@ -186,6 +198,7 @@ export function registerTeamTools(
       'Challenge a result that is under adversarial review. Only the appointed critic may call this.',
       'Attack the author claim itself: quote file or text evidence, give severity block/change/nit, say why it is wrong or risky, and name what to check.',
       'A no-findings review must declare what was checked; agreement without a new check is a role failure.',
+      'A block finding must quote a file path and line, for example src/app.ts:42.',
       'Do not edit the author files while the dispute is open. Only team_challenge counts as a dispute turn.',
     ].join(' '),
     parameters: {
@@ -269,6 +282,73 @@ export function registerTeamTools(
     execute: async (args, exec) => {
       handlers.assertIdentity(exec.agent)
       return handlers.rebut(args)
+    },
+  }))
+  agentCtx.tools.register(defineTool({
+    name: 'team_resolve_finding',
+    description: [
+      'After the author rebuts, the critic who raised a block or change finding must stand or withdraw.',
+      'Stand means you still believe the finding after the new fact. Withdraw drops it.',
+      'Only the original critic may call this, and only on their own finding id.',
+    ].join(' '),
+    parameters: {
+      taskId: { type: 'string', required: true },
+      findingId: { type: 'string', required: true },
+      stance: { type: 'string', enum: ['stand', 'withdraw'], required: true },
+      note: { type: 'string' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          disputeId: { type: 'string', required: true },
+          status: { type: 'string', required: true },
+          round: { type: 'integer', required: true },
+        },
+        additionalProperties: false,
+      },
+      render: (_args, value) => [{
+        type: 'text',
+        text: `Finding stance recorded; dispute ${value.disputeId} is ${value.status} in round ${value.round}`,
+      }],
+    },
+    execute: async (args, exec) => {
+      handlers.assertIdentity(exec.agent)
+      return handlers.resolveFinding(args)
+    },
+  }))
+  agentCtx.tools.register(defineTool({
+    name: 'team_refute',
+    description: [
+      'Verify a standing finding. You see only that claim and its evidence, not the rest of the discussion.',
+      'You cannot refute a finding you authored, and you cannot be the task author.',
+      'outcome=refuted needs a new fact (file, test, constraint or quote). Empty evidence does not count.',
+      'outcome=stands means the finding survives to the judge.',
+    ].join(' '),
+    parameters: {
+      taskId: { type: 'string', required: true },
+      findingId: { type: 'string', required: true },
+      outcome: { type: 'string', enum: ['stands', 'refuted'], required: true },
+      evidence: { type: 'string', description: 'Required when outcome is refuted.' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          disputeId: { type: 'string', required: true },
+          status: { type: 'string', required: true },
+          round: { type: 'integer', required: true },
+        },
+        additionalProperties: false,
+      },
+      render: (_args, value) => [{
+        type: 'text',
+        text: `Refutation recorded; dispute ${value.disputeId} is ${value.status} in round ${value.round}`,
+      }],
+    },
+    execute: async (args, exec) => {
+      handlers.assertIdentity(exec.agent)
+      return handlers.refute(args)
     },
   }))
   agentCtx.tools.register(defineTool({
